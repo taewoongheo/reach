@@ -1,7 +1,8 @@
-# CHANGELOG
+# Changelog
 
-변경마다 가설, 결과, 원인과 전후 수치(콘텐츠 1편 비용, 품질 점수)를 남깁니다. 효과가 없었던 변경도 원인과 함께 남깁니다.
+Every change records its hypothesis, result, cause, and before/after numbers (cost per content, quality score). Changes that had no effect are recorded too, along with the reason.
 
 ## Unreleased
 
-- 개발 환경 준비: server(uv, FastAPI, Ruff, pytest), web(Next.js, TypeScript, Tailwind CSS, ESLint), 로컬 PostgreSQL(docker compose)
+- Set up the development environment: server (uv, FastAPI, Ruff, pytest), web (Next.js, TypeScript, Tailwind CSS, ESLint), local PostgreSQL (docker compose)
+- Add `todo.md` with features by step

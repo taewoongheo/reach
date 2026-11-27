@@ -1,30 +1,29 @@
 # reach
 
-레퍼런스 리서치부터 제작, 게시, 성과 수집까지 이어지는 AI 콘텐츠 유통 자동화.
+AI content distribution automation, from reference research to production, publishing, and performance tracking.
 
-> 지금은 개발 환경만 준비된 상태입니다. 기능은 아직 없습니다.
-
-## 구조
+## Structure
 
 ```
 reach/
-├─ server/             Python 3.12 · FastAPI (LangGraph, MCP 예정)
+├─ server/             Python 3.12 · FastAPI (LangGraph, MCP)
 ├─ web/                Next.js · React · TypeScript · Tailwind CSS
-├─ bench/              (예정) 서빙 벤치마크와 부하 재생 스크립트
-├─ docs/               명세와 결정 기록
-├─ docker-compose.yml  로컬 PostgreSQL
-└─ CHANGELOG.md        변경마다 전후 수치
+├─ bench/              Serving benchmarks and load replay scripts
+├─ docs/               Specs and decision records
+├─ docker-compose.yml  Local PostgreSQL
+├─ todo.md             Features by step
+└─ CHANGELOG.md        Before/after numbers for every change
 ```
 
-## 준비물
+## Prerequisites
 
 - [uv](https://docs.astral.sh/uv/)
-- Node.js 22 이상, pnpm (corepack)
+- Node.js 22 or later, pnpm (via corepack)
 - Docker
 
-## 실행
+## Running locally
 
-DB 접속 정보는 `.env`가 없으면 docker compose의 기본값(사용자·비밀번호·DB 모두 `reach`, 포트 5432)을 씁니다.
+Without a `.env`, docker compose uses its defaults: user, password, and database are all `reach`, on port 5432.
 
 ```bash
 docker compose up -d db

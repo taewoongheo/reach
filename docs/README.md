@@ -1,5 +1,5 @@
 # docs
 
-명세와 결정 기록을 둡니다.
+Specs and decision records.
 
-- 결정 기록: 무엇을 왜 골랐는지, 다른 선택지와 트레이드오프를 남깁니다. 블로그의 "판단 기록" 글 재료가 됩니다.
+- Decision records: what was chosen and why, with the alternatives and trade-offs. These become material for blog posts about judgment calls.
