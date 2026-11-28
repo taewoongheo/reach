@@ -8,3 +8,4 @@ Every change records its hypothesis, result, cause, and before/after numbers (co
 - Add `todo.md` with features by step
 - Bind local PostgreSQL to `127.0.0.1` so other devices on the same network cannot reach it
 - Add a minimal FastAPI app (`server/app/main.py`) with `GET /health`
+- Add the slide document schema (`server/app/slideshow/document.py`) and its spec (`docs/slide-document.md`): elements are defined once and placed per slide, with one class per element kind and three style layers (kind defaults, element, slide override)
