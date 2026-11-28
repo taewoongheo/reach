@@ -6,3 +6,4 @@ Every change records its hypothesis, result, cause, and before/after numbers (co
 
 - Set up the development environment: server (uv, FastAPI, Ruff, pytest), web (Next.js, TypeScript, Tailwind CSS, ESLint), local PostgreSQL (docker compose)
 - Add `todo.md` with features by step
+- Bind local PostgreSQL to `127.0.0.1` so other devices on the same network cannot reach it
