@@ -30,8 +30,10 @@ docker compose up -d db
 ```
 
 ```bash
-cd server && uv sync
+cd server && uv sync && uv run uvicorn app.main:app --reload
 ```
+
+The API runs on http://localhost:8000. Interactive docs are at `/docs`.
 
 ```bash
 cd web && pnpm install && pnpm dev
