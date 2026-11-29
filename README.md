@@ -11,8 +11,7 @@ reach/
 ├─ bench/              Serving benchmarks and load replay scripts
 ├─ docs/               Specs and decision records
 ├─ docker-compose.yml  Local PostgreSQL
-├─ todo.md             Features by step
-└─ CHANGELOG.md        Before/after numbers for every change
+└─ todo.md             Features by step
 ```
 
 ## Prerequisites
