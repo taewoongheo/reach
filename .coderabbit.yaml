@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: ko-KR
+
+reviews:
+  profile: chill
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    # Generated files: review their sources instead.
+    - "!web/src/lib/api.d.ts"
+    - "!**/pnpm-lock.yaml"
+    - "!**/uv.lock"
+  path_instructions:
+    - path: "server/**/*.py"
+      instructions: >-
+        Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0 async with psycopg 3.
+        Check request validation and HTTP status codes (422 for bad input, 404 for missing),
+        session lifetime per request, and that endpoints don't block the event loop.
+    - path: "server/migrations/versions/*.py"
+      instructions: >-
+        Alembic migrations run automatically when the API container starts.
+        Flag anything that loses data: dropped columns or tables, and renames that autogenerate
+        wrote as a drop plus an add. Flag NOT NULL columns added without a server default.
+    - path: "server/app/slideshow/**"
+      instructions: >-
+        The slide document schema is specified in docs/slide-document.md. Flag changes that
+        disagree with the spec, and changes to the stored shape that don't bump `version`.
+    - path: "web/**/*.{ts,tsx}"
+      instructions: >-
+        Next.js 16 App Router with cacheComponents enabled, React 19, TypeScript strict.
+        API types come from the generated src/lib/api.d.ts; flag hand-written copies of API types.
+
+chat:
+  auto_reply: true
