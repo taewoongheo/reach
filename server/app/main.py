@@ -1,6 +1,7 @@
 import uuid
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from app.db import SessionDep
@@ -8,6 +9,12 @@ from app.slideshow.document import SlideDocument
 from app.tables import DocumentRow
 
 app = FastAPI(title="reach")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:3000"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/health")
