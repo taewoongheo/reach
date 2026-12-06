@@ -37,3 +37,5 @@ The API runs on http://localhost:8000. Interactive docs are at `/docs`.
 ```bash
 cd web && pnpm install && pnpm dev
 ```
+
+With the API running, `pnpm gen:api` in `web/` regenerates `src/lib/api.d.ts` from the API's OpenAPI spec. Run it after changing the Pydantic models, and commit the result.
