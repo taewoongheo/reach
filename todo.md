@@ -7,7 +7,7 @@ Features for each step of the reach spec. Completion criteria and details live i
 - [x] Backend and frontend repository structure
 - [x] PostgreSQL (docker compose)
 - [ ] Slide document schema (Pydantic) and generated TS types
-- [ ] API to save and load slide documents
+- [x] API to save and load slide documents
 
 **Needs:** uv, FastAPI, Pydantic, PostgreSQL, Docker Compose, OpenAPI
 
