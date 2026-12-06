@@ -15,5 +15,18 @@ services:
       timeout: 5s
       retries: 10
 
+  server:
+    build: ./server
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-reach}:${POSTGRES_PASSWORD:-reach}@db:5432/${POSTGRES_DB:-reach}
+    ports:
+      - "127.0.0.1:${SERVER_PORT:-8000}:8000"
+    volumes:
+      - ./server:/app
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   db-data:
