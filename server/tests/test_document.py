@@ -112,6 +112,35 @@ def test_unknown_version_is_rejected():
         SlideDocument.model_validate({**example_document(), "version": 2})
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("font_size", True), ("font_weight", "400"), ("italic", "false")],
+)
+def test_values_of_the_wrong_json_type_are_not_coerced(field, value):
+    data = example_document()
+    data["elements"][0]["style"][field] = value
+
+    with pytest.raises(ValidationError, match=field):
+        SlideDocument.model_validate(data)
+
+
+def test_an_integer_is_accepted_as_a_number():
+    data = example_document()
+    data["elements"][0]["frame"]["x"] = 1
+
+    assert SlideDocument.model_validate(data).elements[0].frame.x == 1.0
+
+
+@pytest.mark.parametrize("field", ["text", "id"])
+def test_strings_with_u0000_are_rejected(field):
+    # jsonb can't store U+0000, so saving such a document would fail with a 500.
+    data = example_document()
+    data["slides"][0]["placements"][1][field] = "a\x00b"
+
+    with pytest.raises(ValidationError, match=field):
+        SlideDocument.model_validate(data)
+
+
 # ---- Rules across models ----
 
 

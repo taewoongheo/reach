@@ -24,14 +24,23 @@ function DocumentView() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    // A response that arrives after the id changed or the page left must not overwrite the state.
+    let active = true;
     fetch(`${API_URL}/documents/${id}`)
       .then(async (response) => {
         if (!response.ok)
           throw new Error(`${response.status} ${await response.text()}`);
         return (await response.json()) as StoredDocument;
       })
-      .then(setStored)
-      .catch((e: Error) => setError(e.message));
+      .then((document) => {
+        if (active) setStored(document);
+      })
+      .catch((e: Error) => {
+        if (active) setError(e.message);
+      });
+    return () => {
+      active = false;
+    };
   }, [id]);
 
   if (error) return <p>불러오기 실패: {error}</p>;

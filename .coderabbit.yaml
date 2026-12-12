@@ -24,7 +24,7 @@ reviews:
     - path: "server/migrations/versions/*.py"
       instructions: >-
         Alembic migrations run automatically when the API container starts.
-        Flag anything that loses data: dropped columns or tables, and renames that autogenerate
+        Flag anything in upgrade() that loses data: dropped columns or tables, and renames that autogenerate
         wrote as a drop plus an add. Flag NOT NULL columns added without a server default.
     - path: "server/app/slideshow/**"
       instructions: >-

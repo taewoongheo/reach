@@ -5,11 +5,15 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class StrictModel(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    # strict: no type coercion, so "400" or true is rejected where the spec says number.
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
 
+
+# PostgreSQL jsonb can't store U+0000. Reject it here (422) instead of failing on save (500).
+NO_NUL = r"^[^\x00]*$"
 
 # Shared value types: reusable constraints, used as field types below.
-Id = Annotated[str, Field(min_length=1)]
+Id = Annotated[str, Field(min_length=1, pattern=NO_NUL)]
 Color = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
 Pixels = Annotated[float, Field(ge=0, le=100)]
 Offset = Annotated[float, Field(ge=-200, le=200)]
@@ -99,7 +103,7 @@ class PlacementBase(StrictModel):
 
 class TextPlacement(PlacementBase):
     kind: Literal["text"]
-    text: str = ""
+    text: Annotated[str, Field(pattern=NO_NUL)] = ""
     style_override: TextStyle | None = None
 
 

@@ -30,7 +30,9 @@ SlideDocument
 
 ## Fields
 
-Every class rejects unknown fields and infinite or NaN numbers.
+Every class rejects unknown fields, infinite or NaN numbers, and values of the wrong JSON type. Nothing is coerced: `"400"` is not an integer and `true` is not a number. An integer is accepted where a number is expected.
+
+No string may contain U+0000, because PostgreSQL `jsonb` can't store it.
 
 Types are written in JSON terms. In Python, string is `str`, number is `float`, integer is `int`, boolean is `bool`, and "X or None" is `X | None`.
 
