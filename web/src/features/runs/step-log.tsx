@@ -1,6 +1,9 @@
-import { STEP_STATUS_LABELS } from "@/features/runs/labels";
-import { useStepDetail, type StepView } from "@/features/runs/queries";
-import { StepDuration } from "@/features/runs/step-duration";
+import { useId } from "react";
+
+import { Disclosure } from "./disclosure";
+import { STEP_STATUS_LABELS } from "./labels";
+import { useStepDetail, type StepView } from "./queries";
+import { StepDuration } from "./step-duration";
 import type { Schemas } from "@/lib/api-client";
 import { formatDuration, formatNumber } from "@/lib/format";
 
@@ -15,9 +18,10 @@ export function StepLog({
   /** Oldest first. */
   executions: StepView[];
 }) {
+  const titleId = useId();
   return (
-    <section aria-labelledby="log-title" className="mt-8">
-      <h3 id="log-title" className="text-sm font-semibold">
+    <section aria-labelledby={titleId} className="mt-8">
+      <h3 id={titleId} className="text-sm font-semibold">
         실행 기록
       </h3>
       <ol className="mt-2 divide-y">
@@ -69,18 +73,5 @@ function ModelCall({ call }: { call: LLMCall }) {
       <Disclosure title="프롬프트" content={call.prompt} />
       {call.output && <Disclosure title="응답" content={call.output} />}
     </div>
-  );
-}
-
-function Disclosure({ title, content }: { title: string; content: unknown }) {
-  const text =
-    typeof content === "string" ? content : JSON.stringify(content, null, 2);
-  return (
-    <details className="text-xs">
-      <summary className="cursor-pointer font-medium">{title}</summary>
-      <pre className="bg-muted mt-1.5 max-h-96 overflow-auto rounded-md p-3 whitespace-pre-wrap">
-        {text}
-      </pre>
-    </details>
   );
 }

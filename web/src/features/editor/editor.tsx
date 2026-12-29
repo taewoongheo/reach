@@ -4,7 +4,6 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { videoTitle } from "@/features/runs/labels";
 import { useRun } from "@/features/runs/queries";
 import { useVideoToEdit } from "@/features/video/queries";
 
@@ -48,7 +47,7 @@ function Workspace() {
 
   return (
     <div className="flex h-svh flex-col overflow-hidden">
-      <EditorHeader title={run ? videoTitle(run.exercise) : ""} />
+      <EditorHeader run={run} />
       <SaveProblem />
       <div className="flex min-h-0 flex-1">
         {/* What is on screen is about to be replaced, so changing it would lose the change. */}

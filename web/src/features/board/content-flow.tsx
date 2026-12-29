@@ -1,5 +1,5 @@
 import type { Node, NodeProps } from "@xyflow/react";
-import { RotateCcw } from "lucide-react";
+import { CirclePause, RotateCcw } from "lucide-react";
 import { memo } from "react";
 
 import { stepLabel } from "@/features/runs/labels";
@@ -78,7 +78,7 @@ function Step({
   return (
     <button
       type="button"
-      aria-label={`${run.exercise}, ${stepLabel(name)}, ${statusLabel(name, status)}`}
+      aria-label={`${run.exercise}, ${stepLabel(name)}, ${statusLabel(name, status)}${run.stop_after === name ? ", 여기까지만 실행" : ""}`}
       aria-expanded={open}
       onClick={() => select(run.id, name)}
       style={{
@@ -100,15 +100,26 @@ function Step({
       <span className="ease-out-expo absolute inset-0 block transition-transform duration-300 group-hover/step:-translate-y-1 motion-reduce:transition-none">
         <StepFace face={face} name={name} run={run} status={status} />
       </span>
-      {timesBack > 0 && (
-        <span
-          title={`앞 단계로 ${timesBack}번 되돌아갔습니다`}
-          className="bg-background text-fibre-ink shadow-board absolute -top-9 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold tabular-nums"
-        >
-          <RotateCcw className="size-3" strokeWidth={2.5} aria-hidden />
-          {timesBack}
-        </span>
-      )}
+      <span className="absolute bottom-full left-1/2 mb-3 flex -translate-x-1/2 gap-1.5 text-xs font-semibold whitespace-nowrap *:flex *:items-center *:gap-1 *:rounded-full *:px-2 *:py-1">
+        {timesBack > 0 && (
+          <span
+            title={`앞 단계로 ${timesBack}번 되돌아갔습니다`}
+            className="bg-background text-fibre-ink shadow-board tabular-nums"
+          >
+            <RotateCcw className="size-3" strokeWidth={2.5} aria-hidden />
+            {timesBack}
+          </span>
+        )}
+        {run.stop_after === name && (
+          <span className="bg-foreground text-background group-data-far/board:text-xl">
+            <CirclePause
+              className="size-3.5 group-data-far/board:size-5"
+              aria-hidden
+            />
+            여기까지
+          </span>
+        )}
+      </span>
       <span
         className={cn(
           "absolute top-full left-1/2 mt-4 -translate-x-1/2 text-center text-sm whitespace-nowrap group-data-far/board:text-2xl",

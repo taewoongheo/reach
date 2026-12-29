@@ -3,11 +3,12 @@ import { ArrowRight } from "lucide-react";
 import { useEffect, useRef, type KeyboardEvent, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { stepLabel } from "@/features/runs/labels";
-import { useCreateRun } from "@/features/runs/queries";
+import { useCreateRun, type StepName } from "@/features/runs/queries";
 
 import { Fibres } from "./fibres";
-import { cornerRadius, type Place } from "./layout";
+import { cornerRadius, PUBLISH, type Place } from "./layout";
 import { select } from "./selection";
 import { Title } from "./title";
 
@@ -31,13 +32,19 @@ export function DraftRow({ data: { places, onClose } }: NodeProps<DraftNode>) {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const exercise = String(new FormData(event.currentTarget).get("exercise"));
-    createRun.mutate(exercise, {
-      onSuccess: (run) => {
-        onClose?.();
-        select(run.id);
+    const form = new FormData(event.currentTarget);
+    createRun.mutate(
+      {
+        exercise: String(form.get("exercise")),
+        stop_after: (form.get("stop_after") as StepName | "") || null,
       },
-    });
+      {
+        onSuccess: (run) => {
+          onClose?.();
+          select(run.id);
+        },
+      },
+    );
   }
 
   function cancelOnEscape(event: KeyboardEvent) {
@@ -73,6 +80,20 @@ export function DraftRow({ data: { places, onClose } }: NodeProps<DraftNode>) {
           />
         }
       >
+        <NativeSelect
+          name="stop_after"
+          aria-label="어디까지 실행할지"
+          className="nodrag nopan w-34"
+        >
+          <option value="">끝까지</option>
+          {places
+            .filter(({ name }) => name !== PUBLISH)
+            .map(({ name }) => (
+              <option key={name} value={name}>
+                {stepLabel(name)}까지
+              </option>
+            ))}
+        </NativeSelect>
         <Button type="submit" size="lg" disabled={createRun.isPending}>
           기획 시작
           <ArrowRight />

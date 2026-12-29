@@ -8,7 +8,8 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Schemas } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
-import { useDecide } from "./queries";
+import { stepLabel } from "./labels";
+import { useDecide, usePipelineGraph, type StepName } from "./queries";
 
 type StuckPoint = Schemas["StuckPoint"];
 
@@ -18,6 +19,7 @@ export function PlanReview({
   stepId,
   stuckPoints,
   chosen: current,
+  stopAfter,
   onDecided,
 }: {
   runId: string;
@@ -25,11 +27,16 @@ export function PlanReview({
   stepId: string;
   stuckPoints: StuckPoint[];
   chosen: number;
-  onDecided: () => void;
+  stopAfter: StepName | null;
+  onDecided?: () => void;
 }) {
   const [chosen, setChosen] = useState(current);
   const [feedback, setFeedback] = useState("");
   const decide = useDecide(runId);
+
+  const steps = usePipelineGraph().data?.steps ?? [];
+  const stopsLater =
+    stopAfter && steps.indexOf(stopAfter) > steps.indexOf("approve_plan");
 
   const wantsChange = chosen !== current || feedback.trim() !== "";
 
@@ -91,7 +98,11 @@ export function PlanReview({
             )
           }
         >
-          승인하고 영상 만들기
+          {stopAfter === "approve_plan"
+            ? "승인하고 멈추기"
+            : stopsLater
+              ? `승인하고 ${stepLabel(stopAfter)}까지`
+              : "승인하고 영상 만들기"}
         </Button>
         <Button
           variant="outline"

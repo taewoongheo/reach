@@ -18,10 +18,11 @@ export type RunDetail = Schemas["RunDetail"];
 export type RunStatus = RunSummary["status"];
 export type StepView = Schemas["StepView"];
 export type StepStatus = StepView["status"];
+export type StepName = Schemas["StepFormat"]["name"];
 export type Decision = Schemas["Decision"];
 export type Board = Schemas["Board"];
 
-const POLL_MS = 1000;
+export const POLL_MS = 1000;
 const HISTORY_PAGE = 30;
 const MAX_ROWS = 100; // The most the server gives at once.
 
@@ -30,7 +31,7 @@ export function isWorking(status: RunStatus) {
 }
 
 /** Whether a run can change without anyone touching it. */
-function isBusy(run: RunDetail) {
+export function isBusy(run: RunDetail) {
   return isWorking(run.status) || isRendering(run.newest_render);
 }
 
@@ -118,8 +119,8 @@ export function useStepDetail(runId: string, step: StepView) {
 }
 
 export function useCreateRun() {
-  return useRunMutation((exercise: string) =>
-    unwrap(api.POST("/runs", { body: { exercise } })),
+  return useRunMutation((run: Schemas["NewRun"]) =>
+    unwrap(api.POST("/runs", { body: run })),
   );
 }
 
@@ -130,6 +131,15 @@ export function useDecide(id: string) {
         params: { path: { id } },
         body: decision,
       }),
+    ),
+  );
+}
+
+/** Lets a run go on until the end of a step, or with null until the end of all. */
+export function useGo(id: string) {
+  return useRunMutation((step: StepName | null) =>
+    unwrap(
+      api.POST("/runs/{id}/go", { params: { path: { id } }, body: { step } }),
     ),
   );
 }
@@ -147,7 +157,7 @@ export function useCancelRun(id: string) {
 }
 
 /** Every change to a run also changes the lists it appears in. */
-function useRunMutation<Input, Output>(
+export function useRunMutation<Input, Output>(
   mutationFn: (input: Input) => Promise<Output>,
 ) {
   const queryClient = useQueryClient();

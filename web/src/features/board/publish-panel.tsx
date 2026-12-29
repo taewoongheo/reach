@@ -31,7 +31,7 @@ export function PublishPanel({
         ))}
       </ul>
     );
-  if (run.status !== "succeeded" || !run.finished_render_id)
+  if (run.status !== "succeeded" || !run.finished_render_id || !run.content_id)
     return (
       <p className="text-muted-foreground text-sm">
         영상이 완성되면 여기에 올린 곳을 적습니다.

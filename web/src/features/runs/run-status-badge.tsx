@@ -7,6 +7,7 @@ const DOT_COLORS: Record<RunStatus, string> = {
   queued: "bg-neutral-300",
   running: "bg-blue-500 animate-pulse",
   waiting: "bg-amber-500",
+  paused: "bg-neutral-500",
   succeeded: "bg-emerald-500",
   failed: "bg-red-500",
   cancelled: "bg-neutral-300",
