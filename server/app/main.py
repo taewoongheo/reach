@@ -5,8 +5,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app.assets.routes import router as assets_router
 from app.config import settings
+from app.pipeline.routes import router as pipeline_router
 from app.slideshow.routes import router as slideshow_router
+from app.video.routes import router as video_router
 
 app = FastAPI(title="reach")
 
@@ -32,6 +35,9 @@ app.add_middleware(
     TrustedHostMiddleware, allowed_hosts=[urlsplit(settings.api_url).hostname, "127.0.0.1"]
 )
 
+app.include_router(pipeline_router)
+app.include_router(video_router)
+app.include_router(assets_router)
 app.include_router(slideshow_router)
 
 

@@ -1,0 +1,132 @@
+import uuid
+from datetime import datetime
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+from sqlalchemy import select
+
+from app.db import SessionDep
+from app.tables import RenderRow, RenderStatus
+from app.video import renders, store
+from app.video.document import VideoDocument
+from app.video.store import Video
+
+router = APIRouter(tags=["video"])
+
+
+class VideoView(BaseModel):
+    id: uuid.UUID
+    run_id: uuid.UUID
+    version: int
+    document: VideoDocument
+    duration: int
+    can_undo: bool
+    can_redo: bool
+
+
+class SaveVideo(BaseModel):
+    # The version the edit was made on.
+    version: int
+    document: VideoDocument
+
+
+class OnVersion(BaseModel):
+    version: int
+
+
+class RenderView(BaseModel):
+    id: uuid.UUID
+    video_id: uuid.UUID
+    version: int
+    status: RenderStatus
+    progress: float
+    error: str | None
+    created_at: datetime
+    finished_at: datetime | None
+
+
+@router.get("/videos/{id}")
+async def read_video(id: uuid.UUID, session: SessionDep) -> VideoView:
+    return view(await load_video(id, session))
+
+
+@router.put("/videos/{id}")
+async def save_video(id: uuid.UUID, body: SaveVideo, session: SessionDep) -> VideoView:
+    return await change(session, store.save(session, id, body.version, body.document))
+
+
+@router.post("/videos/{id}/undo")
+async def undo(id: uuid.UUID, body: OnVersion, session: SessionDep) -> VideoView:
+    return await change(session, store.undo(session, id, body.version))
+
+
+@router.post("/videos/{id}/redo")
+async def redo(id: uuid.UUID, body: OnVersion, session: SessionDep) -> VideoView:
+    return await change(session, store.redo(session, id, body.version))
+
+
+async def load_video(id: uuid.UUID, session: SessionDep) -> Video:
+    try:
+        return await store.load(session, id)
+    except store.VideoNotFound as error:
+        raise HTTPException(status_code=404, detail="영상을 찾을 수 없습니다") from error
+
+
+VideoDep = Annotated[Video, Depends(load_video)]
+
+
+@router.post("/videos/{id}/renders", status_code=202)
+async def create_render(video: VideoDep, session: SessionDep) -> RenderView:
+    render = renders.request(session, video)
+    renders.enqueue(session, render)
+    await session.commit()
+    await session.refresh(render)
+    return RenderView.model_validate(render, from_attributes=True)
+
+
+@router.get("/videos/{id}/renders")
+async def list_renders(video: VideoDep, session: SessionDep) -> list[RenderView]:
+    rows = await session.scalars(
+        select(RenderRow)
+        .where(RenderRow.video_id == video.id)
+        .order_by(RenderRow.created_at.desc())
+        .limit(20)
+    )
+    return [RenderView.model_validate(row, from_attributes=True) for row in rows]
+
+
+@router.get("/renders/{id}/file")
+async def read_render_file(id: uuid.UUID, session: SessionDep) -> FileResponse:
+    render = await session.get(RenderRow, id)
+    path = renders.output_path(id)
+    if render is None or render.status != "succeeded" or not path.exists():
+        raise HTTPException(status_code=404, detail="완성된 영상이 없습니다")
+    # FileResponse answers Range requests, which a <video> needs to jump to another time.
+    return FileResponse(path, media_type="video/mp4")
+
+
+async def change(session: SessionDep, operation) -> VideoView:
+    try:
+        video = await operation
+    except store.VideoNotFound as error:
+        raise HTTPException(status_code=404, detail="영상을 찾을 수 없습니다") from error
+    except store.VersionConflict as error:
+        raise HTTPException(
+            status_code=409, detail="다른 곳에서 먼저 고쳤습니다. 최신 편집본을 불러오세요"
+        ) from error
+    await session.commit()
+    return view(video)
+
+
+def view(video: Video) -> VideoView:
+    return VideoView(
+        id=video.id,
+        run_id=video.run_id,
+        version=video.version,
+        document=video.document,
+        duration=video.document.duration,
+        can_undo=video.can_undo,
+        can_redo=video.can_redo,
+    )

@@ -1,0 +1,149 @@
+"""What happened in each run, for people to see.
+
+LangGraph keeps its own checkpoints to continue from. These rows are the readable side: which step
+is running, what it gave, and what a person decided.
+"""
+
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db import SessionLocal
+from app.jobs import queue
+from app.tables import ContentRow, RunRow, RunStatus, RunStepRow, StepStatus
+
+JOB_KIND = "pipeline.run"
+
+ACTIVE: tuple[RunStatus, ...] = ("queued", "running", "waiting")
+UNFINISHED: tuple[StepStatus, ...] = ("running", "waiting")
+
+
+async def start(session: AsyncSession, content: ContentRow) -> RunRow:
+    run = RunRow(id=uuid.uuid4(), content_id=content.id)
+    session.add(run)
+    await _enqueue(session, run.id)
+    return run
+
+
+async def submit_decision(
+    session: AsyncSession, run_id: uuid.UUID, decision: dict[str, Any]
+) -> bool:
+    """Continue a waiting run. Return False when it isn't waiting, such as on a second click."""
+    if not await _move(session, run_id, from_statuses=("waiting",), to="queued"):
+        return False
+    step_id = await session.scalar(
+        select(RunStepRow.id).where(RunStepRow.run_id == run_id, RunStepRow.status == "waiting")
+    )
+    # The step the decision is about goes along, so it can't be taken as the answer to a later one.
+    await _enqueue(session, run_id, decision={**decision, "step_id": str(step_id)})
+    return True
+
+
+async def retry(session: AsyncSession, run_id: uuid.UUID) -> bool:
+    """Continue a stopped run from the step where it stopped."""
+    if not await _move(session, run_id, from_statuses=("failed", "cancelled"), to="queued"):
+        return False
+    await _enqueue(session, run_id)
+    return True
+
+
+async def cancel(session: AsyncSession, run_id: uuid.UUID) -> bool:
+    run = await session.scalar(select(RunRow).where(RunRow.id == run_id).with_for_update())
+    if run is None or run.status not in ACTIVE:
+        return False
+    nobody_is_working = run.status == "waiting" or await queue.cancel(session, run.job_id)
+    if nobody_is_working:
+        await _settle(session, run_id, "cancelled")
+    return True
+
+
+async def mark(run_id: uuid.UUID, status: RunStatus, error: str | None = None) -> None:
+    """Record where the work on a run ended up, including the step it was in."""
+    async with SessionLocal() as session:
+        await _settle(session, run_id, status, error)
+        await session.commit()
+
+
+async def start_step(run_id: uuid.UUID, name: str) -> uuid.UUID:
+    """Return the id of the step's row.
+
+    A step that was waiting, or whose worker died, continues in the row it already has.
+    """
+    async with SessionLocal() as session:
+        step = await session.scalar(
+            select(RunStepRow).where(
+                RunStepRow.run_id == run_id,
+                RunStepRow.name == name,
+                RunStepRow.status.in_(UNFINISHED),
+            )
+        )
+        if step is None:
+            step = RunStepRow(id=uuid.uuid4(), run_id=run_id, name=name)
+            session.add(step)
+        step.status = "running"
+        await session.commit()
+        return step.id
+
+
+async def finish_step(step_id: uuid.UUID, output: dict[str, Any]) -> None:
+    async with SessionLocal() as session:
+        await session.execute(
+            update(RunStepRow)
+            .where(RunStepRow.id == step_id)
+            .values(status="succeeded", output=output, finished_at=func.now())
+        )
+        await session.commit()
+
+
+async def _enqueue(
+    session: AsyncSession, run_id: uuid.UUID, decision: dict[str, Any] | None = None
+) -> None:
+    await session.flush()
+    job = queue.enqueue(session, JOB_KIND, {"run_id": str(run_id), "decision": decision})
+    await session.flush()
+    await session.execute(update(RunRow).where(RunRow.id == run_id).values(job_id=job.id))
+
+
+async def _move(
+    session: AsyncSession,
+    run_id: uuid.UUID,
+    *,
+    from_statuses: tuple[RunStatus, ...],
+    to: RunStatus,
+) -> bool:
+    # One UPDATE both checks and changes the status, so of two requests only one gets through.
+    moved = await session.scalar(
+        update(RunRow)
+        .where(RunRow.id == run_id, RunRow.status.in_(from_statuses))
+        .values(status=to, error=None, finished_at=None)
+        .returning(RunRow.id)
+    )
+    return moved is not None
+
+
+async def _settle(
+    session: AsyncSession, run_id: uuid.UUID, status: RunStatus, error: str | None = None
+) -> None:
+    finished_at = None if status in ACTIVE else datetime.now(UTC)
+    await session.execute(
+        update(RunRow)
+        .where(RunRow.id == run_id)
+        .values(status=status, error=error, finished_at=finished_at)
+    )
+    if status in ("waiting", "failed", "cancelled"):
+        # The run stopped inside its last step, unless that one had just finished.
+        last_step = (
+            select(RunStepRow.id)
+            .where(RunStepRow.run_id == run_id)
+            .order_by(RunStepRow.started_at.desc())
+            .limit(1)
+            .scalar_subquery()
+        )
+        await session.execute(
+            update(RunStepRow)
+            .where(RunStepRow.id == last_step, RunStepRow.status != "succeeded")
+            .values(status=status, error=error, finished_at=finished_at)
+        )

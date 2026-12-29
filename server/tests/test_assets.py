@@ -1,0 +1,57 @@
+import subprocess
+import uuid
+
+import pytest
+
+from app.assets import files
+
+
+def make_media(path, *arguments) -> bytes:
+    command = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", *arguments, str(path)]
+    subprocess.run(command, check=True)
+    return path.read_bytes()
+
+
+async def upload(client, name: str, content: bytes, content_type: str):
+    return await client.post("/assets", files={"file": (name, content, content_type)})
+
+
+@pytest.fixture
+def stored_files():
+    def names() -> set[str]:
+        folder = files.path_of(uuid.uuid4()).parent
+        return {path.name for path in folder.glob("*")}
+
+    return names
+
+
+async def test_an_upload_is_measured_and_served(client, session, tmp_path):
+    clip = make_media(tmp_path / "a.mp4", "testsrc=size=64x48:rate=30:duration=1")
+    asset = (await upload(client, "clip.mp4", clip, "video/mp4")).json()
+    assert (asset["kind"], asset["width"], asset["height"]) == ("video", 64, 48)
+    assert asset["duration_seconds"] == pytest.approx(1, abs=0.05)
+
+    served = await client.get(f"/assets/{asset['id']}/file", headers={"range": "bytes=0-3"})
+    assert (served.status_code, served.content) == (206, clip[:4])
+
+
+@pytest.mark.parametrize(
+    ("name", "content", "content_type"),
+    [
+        ("page.svg", b"<svg onload='alert(1)'/>", "image/svg+xml"),
+        ("fake.png", b"not a picture", "image/png"),
+    ],
+)
+async def test_a_refused_file_leaves_nothing_behind(
+    client, session, stored_files, name, content, content_type
+):
+    before = stored_files()
+    assert (await upload(client, name, content, content_type)).status_code == 422
+    assert stored_files() == before
+
+
+async def test_a_file_that_is_too_big_is_refused(client, session, stored_files, monkeypatch):
+    monkeypatch.setattr(files, "MAX_BYTES", 10)
+    before = stored_files()
+    assert (await upload(client, "a.png", b"x" * 11, "image/png")).status_code == 422
+    assert stored_files() == before

@@ -4,6 +4,250 @@
  */
 
 export interface paths {
+    "/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Runs */
+        get: operations["list_runs_runs_get"];
+        put?: never;
+        /** Create Run */
+        post: operations["create_run_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runs/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Graph
+         * @description The steps in order, taken from the graph the worker runs so the picture is never stale.
+         */
+        get: operations["read_graph_runs_graph_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Run */
+        get: operations["read_run_runs__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runs/{id}/steps/{step_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Step */
+        get: operations["read_step_runs__id__steps__step_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runs/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide */
+        post: operations["decide_runs__id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runs/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry */
+        post: operations["retry_runs__id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runs/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_runs__id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/videos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Video */
+        get: operations["read_video_videos__id__get"];
+        /** Save Video */
+        put: operations["save_video_videos__id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/videos/{id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo */
+        post: operations["undo_videos__id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/videos/{id}/redo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Redo */
+        post: operations["redo_videos__id__redo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/videos/{id}/renders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Renders */
+        get: operations["list_renders_videos__id__renders_get"];
+        put?: never;
+        /** Create Render */
+        post: operations["create_render_videos__id__renders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/renders/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Render File */
+        get: operations["read_render_file_renders__id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload Asset */
+        post: operations["upload_asset_assets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Asset File */
+        get: operations["read_asset_file_assets__id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents": {
         parameters: {
             query?: never;
@@ -59,12 +303,124 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AssetView */
+        AssetView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "image" | "video" | "audio";
+            /** Width */
+            width: number | null;
+            /** Height */
+            height: number | null;
+            /** Duration Seconds */
+            duration_seconds: number | null;
+        };
+        /** AudioLayer */
+        AudioLayer: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id?: string;
+            /** Name */
+            name: string;
+            /**
+             * Start
+             * @default 0
+             */
+            start: number;
+            /** Duration */
+            duration: number;
+            /**
+             * X
+             * @default 0
+             */
+            x: number;
+            /**
+             * Y
+             * @default 0
+             */
+            y: number;
+            /**
+             * Width
+             * @default 1
+             */
+            width: number;
+            /**
+             * Height
+             * @default 1
+             */
+            height: number;
+            /**
+             * Rotation
+             * @default 0
+             */
+            rotation: number;
+            /**
+             * Opacity
+             * @default 1
+             */
+            opacity: number;
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /** Source Frames */
+            source_frames: number;
+            /**
+             * Trim Start
+             * @default 0
+             */
+            trim_start: number;
+            /**
+             * Volume
+             * @default 1
+             */
+            volume: number;
+            /**
+             * Loop
+             * @default false
+             */
+            loop: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "audio";
+        };
+        /** Body_upload_asset_assets_post */
+        Body_upload_asset_assets_post: {
+            /** File */
+            file: string;
+        };
         /** Border */
         Border: {
             /** Color */
             color: string;
             /** Width */
             width: number;
+        };
+        /** Decision */
+        Decision: {
+            /** Approved */
+            approved: boolean;
+            /**
+             * Chosen
+             * @default 0
+             */
+            chosen: number;
+            /** Feedback */
+            feedback?: string | null;
         };
         /** Frame */
         Frame: {
@@ -76,6 +432,13 @@ export interface components {
             width: number;
             /** Height */
             height: number;
+        };
+        /** GraphEdge */
+        GraphEdge: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -95,6 +458,63 @@ export interface components {
              */
             kind: "image";
             style?: components["schemas"]["ImageStyle"];
+        };
+        /** ImageLayer */
+        ImageLayer: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id?: string;
+            /** Name */
+            name: string;
+            /**
+             * Start
+             * @default 0
+             */
+            start: number;
+            /** Duration */
+            duration: number;
+            /**
+             * X
+             * @default 0
+             */
+            x: number;
+            /**
+             * Y
+             * @default 0
+             */
+            y: number;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /**
+             * Rotation
+             * @default 0
+             */
+            rotation: number;
+            /**
+             * Opacity
+             * @default 1
+             */
+            opacity: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "image";
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /**
+             * Fit
+             * @default cover
+             * @enum {string}
+             */
+            fit: "cover" | "contain";
         };
         /** ImagePlacement */
         ImagePlacement: {
@@ -126,6 +546,232 @@ export interface components {
             shadow?: components["schemas"]["Shadow"] | "none" | null;
             /** Fit */
             fit?: ("cover" | "contain") | null;
+        };
+        /** LLMCallView */
+        LLMCallView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Model */
+            model: string;
+            /** System */
+            system: string;
+            /** Prompt */
+            prompt: string;
+            /** Output */
+            output: {
+                [key: string]: unknown;
+            } | null;
+            /** Error */
+            error: string | null;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Cached Tokens */
+            cached_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Duration Ms */
+            duration_ms: number;
+        };
+        /** ModelUse */
+        ModelUse: {
+            /**
+             * Calls
+             * @default 0
+             */
+            calls: number;
+            /**
+             * Input Tokens
+             * @default 0
+             */
+            input_tokens: number;
+            /**
+             * Cached Tokens
+             * @default 0
+             */
+            cached_tokens: number;
+            /**
+             * Output Tokens
+             * @default 0
+             */
+            output_tokens: number;
+        };
+        /** NewRun */
+        NewRun: {
+            /** Exercise */
+            exercise: string;
+        };
+        /** OnVersion */
+        OnVersion: {
+            /** Version */
+            version: number;
+        };
+        /** PipelineGraph */
+        PipelineGraph: {
+            /** Steps */
+            steps: string[];
+            /** Edges */
+            edges: components["schemas"]["GraphEdge"][];
+        };
+        /** Plan */
+        Plan: {
+            /** Exercise */
+            exercise: string;
+            /** Muscles */
+            muscles: string[];
+            /** Body Parts */
+            body_parts: string[];
+            /** Scenes */
+            scenes: components["schemas"]["Scene"][];
+        };
+        /** RenderView */
+        RenderView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Video Id
+             * Format: uuid
+             */
+            video_id: string;
+            /** Version */
+            version: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+            /** Progress */
+            progress: number;
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+        };
+        /** RunDetail */
+        RunDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Exercise */
+            exercise: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "waiting" | "succeeded" | "failed" | "cancelled";
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Steps */
+            steps: components["schemas"]["StepView"][];
+            /** Stuck Points */
+            stuck_points: components["schemas"]["StuckPoint"][];
+            /** Chosen */
+            chosen: number | null;
+            plan: components["schemas"]["Plan"] | null;
+            /** Violations */
+            violations: components["schemas"]["Violation"][];
+            /** Video Id */
+            video_id: string | null;
+        };
+        /** RunSummary */
+        RunSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Exercise */
+            exercise: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "waiting" | "succeeded" | "failed" | "cancelled";
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+        };
+        /** SaveVideo */
+        SaveVideo: {
+            /** Version */
+            version: number;
+            document: components["schemas"]["VideoDocument"];
+        };
+        /** Scene */
+        Scene: {
+            /**
+             * Line
+             * @description 영어 대사 한 문장
+             */
+            line: string;
+            /**
+             * Meaning
+             * @description 대사의 뜻, 한국어
+             */
+            meaning: string;
+            /**
+             * Shot
+             * @enum {string}
+             */
+            shot: "full" | "partial" | "close_up";
+            /**
+             * Camera Angle
+             * @enum {string}
+             */
+            camera_angle: "front" | "front_three_quarter" | "side" | "back_three_quarter" | "back";
+            /**
+             * Camera Height
+             * @enum {string}
+             */
+            camera_height: "from_above" | "eye" | "chest" | "hip" | "knee" | "from_below";
+            /**
+             * Picture
+             * @description 화면에 보이는 것, 한국어로 짧게
+             */
+            picture: string;
+            /**
+             * Marks
+             * @description 편집에서 얹을 표시, 한국어. 없으면 빈 문자열
+             * @default
+             */
+            marks: string;
+            /**
+             * Slot
+             * @enum {string}
+             */
+            slot: "hook" | "day1_problem" | "day1_cue" | "day3_calm" | "day3_motion" | "day6_muscle" | "day6_learning" | "day10_feeling" | "day10_payoff" | "cta_follow" | "cta_start";
+            /**
+             * Form
+             * @enum {string}
+             */
+            form: "image" | "video";
         };
         /** Shadow */
         Shadow: {
@@ -168,6 +814,78 @@ export interface components {
              */
             kind: "circle" | "rectangle" | "triangle";
             style?: components["schemas"]["ShapeStyle"];
+        };
+        /** ShapeLayer */
+        ShapeLayer: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id?: string;
+            /** Name */
+            name: string;
+            /**
+             * Start
+             * @default 0
+             */
+            start: number;
+            /** Duration */
+            duration: number;
+            /**
+             * X
+             * @default 0
+             */
+            x: number;
+            /**
+             * Y
+             * @default 0
+             */
+            y: number;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /**
+             * Rotation
+             * @default 0
+             */
+            rotation: number;
+            /**
+             * Opacity
+             * @default 1
+             */
+            opacity: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "shape";
+            /**
+             * Shape
+             * @default rectangle
+             * @enum {string}
+             */
+            shape: "rectangle" | "ellipse" | "triangle" | "line";
+            /**
+             * Color
+             * @default #111111
+             */
+            color: string;
+            /**
+             * Stroke Color
+             * @default #111111
+             */
+            stroke_color: string;
+            /**
+             * Stroke Width
+             * @default 0
+             */
+            stroke_width: number;
+            /**
+             * Border Radius
+             * @default 0
+             */
+            border_radius: number;
         };
         /** ShapePlacement */
         ShapePlacement: {
@@ -232,6 +950,45 @@ export interface components {
             /** Slides */
             slides: components["schemas"]["Slide"][];
         };
+        /** StepDetail */
+        StepDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Output */
+            output: {
+                [key: string]: unknown;
+            } | null;
+            /** Llm Calls */
+            llm_calls: components["schemas"]["LLMCallView"][];
+        };
+        /** StepView */
+        StepView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "waiting" | "succeeded" | "failed" | "cancelled";
+            /** Error */
+            error: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            model_use: components["schemas"]["ModelUse"];
+        };
         /** StoredDocument */
         StoredDocument: {
             /**
@@ -240,6 +997,32 @@ export interface components {
              */
             id: string;
             document: components["schemas"]["SlideDocument"];
+        };
+        /**
+         * StuckPoint
+         * @description A place where beginners of one exercise get stuck. Day 1 of the video is built on it.
+         */
+        StuckPoint: {
+            /**
+             * Title
+             * @description 막힘을 한국어 한 줄로
+             */
+            title: string;
+            /**
+             * Beginner Words
+             * @description 초보가 실제로 말할 법한 영어 한 문장
+             */
+            beginner_words: string;
+            /**
+             * Why It Resonates
+             * @description 누가 왜 공감하는지 한국어 한두 문장
+             */
+            why_it_resonates: string;
+            /**
+             * Cue
+             * @description 이 막힘에 가장 흔하게 쓰는 기본 큐 1~2개, 영어
+             */
+            cue: string;
         };
         /** TextElement */
         TextElement: {
@@ -254,6 +1037,121 @@ export interface components {
              */
             kind: "text";
             style?: components["schemas"]["TextStyle"];
+        };
+        /** TextLayer */
+        TextLayer: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id?: string;
+            /** Name */
+            name: string;
+            /**
+             * Start
+             * @default 0
+             */
+            start: number;
+            /** Duration */
+            duration: number;
+            /**
+             * X
+             * @default 0
+             */
+            x: number;
+            /**
+             * Y
+             * @default 0
+             */
+            y: number;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /**
+             * Rotation
+             * @default 0
+             */
+            rotation: number;
+            /**
+             * Opacity
+             * @default 1
+             */
+            opacity: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "text";
+            /** Text */
+            text: string;
+            /**
+             * Font Family
+             * @default Inter
+             * @enum {string}
+             */
+            font_family: "Inter" | "Oswald";
+            /**
+             * Font Size
+             * @default 64
+             */
+            font_size: number;
+            /**
+             * Font Weight
+             * @default 700
+             */
+            font_weight: number;
+            /**
+             * Italic
+             * @default false
+             */
+            italic: boolean;
+            /**
+             * Align
+             * @default center
+             * @enum {string}
+             */
+            align: "left" | "center" | "right";
+            /**
+             * Line Height
+             * @default 1.15
+             */
+            line_height: number;
+            /**
+             * Color
+             * @default #111111
+             */
+            color: string;
+            /**
+             * Background Color
+             * @default #000000
+             */
+            background_color: string;
+            /**
+             * Background Opacity
+             * @default 0
+             */
+            background_opacity: number;
+            /**
+             * Border Radius
+             * @default 0
+             */
+            border_radius: number;
+            /**
+             * Padding X
+             * @default 16
+             */
+            padding_x: number;
+            /**
+             * Padding Y
+             * @default 8
+             */
+            padding_y: number;
+            /**
+             * Fade In
+             * @default 0
+             */
+            fade_in: number;
         };
         /** TextPlacement */
         TextPlacement: {
@@ -314,6 +1212,151 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** VideoDocument */
+        VideoDocument: {
+            /**
+             * Width
+             * @default 1080
+             */
+            width: number;
+            /**
+             * Height
+             * @default 1920
+             */
+            height: number;
+            /**
+             * Fps
+             * @default 30
+             * @enum {integer}
+             */
+            fps: 24 | 25 | 30 | 60;
+            /**
+             * Background Color
+             * @default #FFFFFF
+             */
+            background_color: string;
+            /**
+             * Layers
+             * @default []
+             */
+            layers: (components["schemas"]["VideoLayer"] | components["schemas"]["AudioLayer"] | components["schemas"]["ImageLayer"] | components["schemas"]["TextLayer"] | components["schemas"]["ShapeLayer"])[];
+        };
+        /** VideoLayer */
+        VideoLayer: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id?: string;
+            /** Name */
+            name: string;
+            /**
+             * Start
+             * @default 0
+             */
+            start: number;
+            /** Duration */
+            duration: number;
+            /**
+             * X
+             * @default 0
+             */
+            x: number;
+            /**
+             * Y
+             * @default 0
+             */
+            y: number;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /**
+             * Rotation
+             * @default 0
+             */
+            rotation: number;
+            /**
+             * Opacity
+             * @default 1
+             */
+            opacity: number;
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /** Source Frames */
+            source_frames: number;
+            /**
+             * Trim Start
+             * @default 0
+             */
+            trim_start: number;
+            /**
+             * Volume
+             * @default 1
+             */
+            volume: number;
+            /**
+             * Loop
+             * @default false
+             */
+            loop: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "video";
+            /**
+             * Fit
+             * @default cover
+             * @enum {string}
+             */
+            fit: "cover" | "contain";
+            /**
+             * Crop X
+             * @default 50
+             */
+            crop_x: number;
+            /**
+             * Crop Y
+             * @default 50
+             */
+            crop_y: number;
+        };
+        /** VideoView */
+        VideoView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Version */
+            version: number;
+            document: components["schemas"]["VideoDocument"];
+            /** Duration */
+            duration: number;
+            /** Can Undo */
+            can_undo: boolean;
+            /** Can Redo */
+            can_redo: boolean;
+        };
+        /**
+         * Violation
+         * @description A rule the plan breaks. The message is read by the user and by the model that fixes it.
+         */
+        Violation: {
+            /** Slot */
+            slot: ("hook" | "day1_problem" | "day1_cue" | "day3_calm" | "day3_motion" | "day6_muscle" | "day6_learning" | "day10_feeling" | "day10_payoff" | "cta_follow" | "cta_start") | null;
+            /** Message */
+            message: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -323,6 +1366,532 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_runs_runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunSummary"][];
+                };
+            };
+        };
+    };
+    create_run_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRun"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_graph_runs_graph_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineGraph"];
+                };
+            };
+        };
+    };
+    read_run_runs__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_step_runs__id__steps__step_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_runs__id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Decision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_runs__id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_runs__id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_video_videos__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_video_videos__id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveVideo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_videos__id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    redo_videos__id__redo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnVersion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VideoView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_renders_videos__id__renders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_render_videos__id__renders_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_render_file_renders__id__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_asset_assets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_asset_assets_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_asset_file_assets__id__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_document_documents_post: {
         parameters: {
             query?: never;

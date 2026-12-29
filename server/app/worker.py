@@ -4,20 +4,31 @@ import asyncio
 import logging
 import signal
 
-from app.jobs.worker import JobHandler, Worker
-
-HANDLERS: dict[str, JobHandler] = {}
+from app.jobs.worker import Worker
+from app.llm.client import llm
+from app.pipeline import runs
+from app.pipeline.checkpoints import open_checkpointer
+from app.pipeline.executor import PipelineExecutor
+from app.pipeline.graph import build_graph
+from app.video import renders
 
 
 async def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-    worker = asyncio.create_task(Worker(HANDLERS).run_forever())
+    async with open_checkpointer() as checkpointer:
+        pipeline = PipelineExecutor(build_graph(checkpointer), llm)
+        worker = Worker({runs.JOB_KIND: pipeline.handler, renders.JOB_KIND: renders.handler})
+        await run_until_stopped(worker)
+
+
+async def run_until_stopped(worker: Worker) -> None:
+    task = asyncio.create_task(worker.run_forever())
     # Cancelling lets each running job be handed back before the process ends.
     loop = asyncio.get_running_loop()
     for number in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(number, worker.cancel)
+        loop.add_signal_handler(number, task.cancel)
     try:
-        await worker
+        await task
     except asyncio.CancelledError:
         logging.info("worker stopped")
 

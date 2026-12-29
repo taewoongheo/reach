@@ -27,6 +27,7 @@ class Claim:
     kind: str
     payload: dict[str, Any]
     attempts: int
+    cancel_requested: bool
 
 
 def enqueue(session: AsyncSession, kind: str, payload: dict[str, Any]) -> JobRow:
@@ -58,7 +59,14 @@ async def claim(session: AsyncSession, worker: str) -> Claim | None:
     job.locked_by = f"{worker}:{uuid.uuid4().hex}"
     job.locked_until = func.now() + LEASE
     await session.commit()
-    return Claim(job.id, job.locked_by, job.kind, job.payload, job.attempts)
+    return Claim(
+        job_id=job.id,
+        holder=job.locked_by,
+        kind=job.kind,
+        payload=job.payload,
+        attempts=job.attempts,
+        cancel_requested=job.cancel_requested,
+    )
 
 
 async def extend_lease(session: AsyncSession, claim: Claim) -> bool:
@@ -71,6 +79,24 @@ async def extend_lease(session: AsyncSession, claim: Claim) -> bool:
     )
     await session.commit()
     return cancel_requested is False
+
+
+async def cancel(session: AsyncSession, job_id: uuid.UUID) -> bool:
+    """Cancel in the caller's transaction. Return False when a worker has to stop its work first."""
+    cancelled = await session.scalar(
+        update(JobRow)
+        .where(JobRow.id == job_id, JobRow.status == "queued")
+        .values(status="cancelled", finished_at=func.now())
+        .returning(JobRow.id)
+    )
+    if cancelled:
+        return True
+    await session.execute(
+        update(JobRow)
+        .where(JobRow.id == job_id, JobRow.status == "running")
+        .values(cancel_requested=True)
+    )
+    return False
 
 
 async def find_held(session: AsyncSession, claim: Claim) -> JobRow | None:

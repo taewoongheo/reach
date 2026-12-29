@@ -1,0 +1,263 @@
+import asyncio
+
+import pytest
+from sqlalchemy import func, select, update
+
+from app.jobs import queue
+from app.jobs.worker import Worker
+from app.pipeline import runs
+from app.pipeline.checkpoints import open_checkpointer
+from app.pipeline.executor import PipelineExecutor
+from app.pipeline.graph import MAX_WRITES, build_graph
+from app.tables import JobRow
+from app.video import renders
+from app.video.renderer import RenderError
+from tests.fakes import ScriptedModel, StuckModel, client
+from tests.planning_samples import DEADLIFT, STUCK_POINTS
+
+OPTIONS = STUCK_POINTS.model_dump()
+GOOD = DEADLIFT.model_dump()
+BAD = DEADLIFT.model_copy(update={"muscles": ["glutes"]}).model_dump()
+
+
+@pytest.fixture
+def api(client, session, monkeypatch):
+    """The HTTP client, with `session` making sure the tables are emptied afterwards."""
+    monkeypatch.setattr(renders, "render_mp4", pretend_to_render)
+    return client
+
+
+async def pretend_to_render(document, output, on_progress) -> None:
+    output.write_bytes(b"mp4")
+
+
+async def start(api) -> str:
+    response = await api.post("/runs", json={"exercise": "Deadlift"})
+    assert response.status_code == 201
+    return response.json()["id"]
+
+
+async def read(api, run_id: str) -> dict:
+    return (await api.get(f"/runs/{run_id}")).json()
+
+
+async def work(model) -> None:
+    """Do every waiting job with a new worker, as after a restart."""
+    async with open_checkpointer() as checkpointer:
+        worker = new_worker(checkpointer, model)
+        while await worker.run_next():
+            pass
+
+
+def new_worker(checkpointer, model, **options) -> Worker:
+    executor = PipelineExecutor(build_graph(checkpointer), client(model))
+    return Worker({runs.JOB_KIND: executor.handler}, **options)
+
+
+def step_names(run: dict) -> list[str]:
+    return [step["name"] for step in run["steps"]]
+
+
+async def test_a_plan_waits_for_a_person_and_continues_in_another_process(api):
+    run_id = await start(api)
+    await work(ScriptedModel(OPTIONS, GOOD))
+
+    run = await read(api, run_id)
+    assert run["status"] == "waiting"
+    assert run["exercise"] == "deadlift"
+    assert run["violations"] == []
+    assert len(run["plan"]["scenes"]) == 11
+    assert run["steps"][-1]["status"] == "waiting"
+    assert run["steps"][1]["model_use"]["output_tokens"] == 5
+
+    assert (await api.post(f"/runs/{run_id}/decision", json={"approved": True})).status_code == 202
+    await work(ScriptedModel())
+    run = await read(api, run_id)
+    assert run["status"] == "succeeded"
+    assert step_names(run) == [
+        "suggest_stuck_points",
+        "write_plan",
+        "check_rules",
+        "approve_plan",
+        "make_assets",
+        "assemble_video",
+        "render_video",
+    ]
+    assert {step["status"] for step in run["steps"]} == {"succeeded"}
+
+
+async def test_an_approved_plan_becomes_a_video_file(api):
+    run_id = await start(api)
+    await work(ScriptedModel(OPTIONS, GOOD))
+    await api.post(f"/runs/{run_id}/decision", json={"approved": True})
+    await work(ScriptedModel())
+
+    video_id = (await read(api, run_id))["video_id"]
+    [render] = (await api.get(f"/videos/{video_id}/renders")).json()
+    assert (render["status"], render["version"], render["progress"]) == ("succeeded", 1, 1)
+    file = await api.get(f"/renders/{render['id']}/file", headers={"range": "bytes=1-2"})
+    assert (file.status_code, file.content) == (206, b"p4")
+
+
+async def test_rendering_again_after_a_failure_keeps_the_same_video(api, monkeypatch):
+    async def fail(*args) -> None:
+        raise RenderError("no browser")
+
+    run_id = await start(api)
+    await work(ScriptedModel(OPTIONS, GOOD))
+    await api.post(f"/runs/{run_id}/decision", json={"approved": True})
+    monkeypatch.setattr(renders, "render_mp4", fail)
+    await work(ScriptedModel())
+    run = await read(api, run_id)
+    assert (run["status"], run["error"]) == ("failed", "no browser")
+
+    monkeypatch.setattr(renders, "render_mp4", pretend_to_render)
+    await api.post(f"/runs/{run_id}/retry")
+    await work(ScriptedModel())
+    again = await read(api, run_id)
+    assert (again["status"], again["video_id"]) == ("succeeded", run["video_id"])
+    results = (await api.get(f"/videos/{run['video_id']}/renders")).json()
+    assert [render["status"] for render in results] == ["succeeded", "failed"]
+
+
+async def test_a_broken_rule_goes_back_to_the_model(api):
+    run_id = await start(api)
+    model = ScriptedModel(OPTIONS, BAD, GOOD)
+    await work(model)
+
+    run = await read(api, run_id)
+    assert step_names(run).count("write_plan") == 2
+    assert run["violations"] == []
+    assert "엉덩이는 바지에 가려지므로" in model.prompts[-1]
+
+
+async def test_a_plan_that_stays_broken_still_reaches_a_person(api):
+    run_id = await start(api)
+    await work(ScriptedModel(OPTIONS, *[BAD] * MAX_WRITES))
+
+    run = await read(api, run_id)
+    assert run["status"] == "waiting"
+    assert len(run["violations"]) == 1
+
+
+async def test_sending_a_plan_back_writes_it_again(api):
+    run_id = await start(api)
+    await work(ScriptedModel(OPTIONS, GOOD))
+    decision = {"approved": False, "chosen": 0, "feedback": "비유를 바꿔 줘"}
+    await api.post(f"/runs/{run_id}/decision", json=decision)
+    model = ScriptedModel(GOOD)
+    await work(model)
+
+    assert (await read(api, run_id))["status"] == "waiting"
+    assert "비유를 바꿔 줘" in model.prompts[0]
+
+
+async def test_another_stuck_point_starts_from_an_empty_page(api):
+    run_id = await start(api)
+    await work(ScriptedModel(OPTIONS, GOOD))
+    await api.post(f"/runs/{run_id}/decision", json={"approved": False, "chosen": 2})
+    model = ScriptedModel(GOOD)
+    await work(model)
+
+    assert (await read(api, run_id))["chosen"] == 2
+    assert "무섭다" in model.prompts[0]
+    assert "앞서 쓴 기획안" not in model.prompts[0]
+
+
+async def test_only_the_first_of_two_decisions_counts(api):
+    run_id = await start(api)
+    await work(ScriptedModel(OPTIONS, GOOD))
+    answers = await asyncio.gather(
+        *(api.post(f"/runs/{run_id}/decision", json={"approved": True}) for _ in range(2))
+    )
+    assert sorted(answer.status_code for answer in answers) == [202, 409]
+
+
+async def test_a_used_decision_is_not_taken_for_the_next_plan(api, session):
+    run_id = await start(api)
+    await work(ScriptedModel(OPTIONS, GOOD))
+    await api.post(f"/runs/{run_id}/decision", json={"approved": False, "feedback": "다시"})
+    await work(ScriptedModel(GOOD))
+
+    # The worker died after the graph moved on but before the job was marked as done.
+    last_job = select(JobRow.id).order_by(JobRow.created_at.desc()).limit(1).scalar_subquery()
+    await session.execute(
+        update(JobRow)
+        .where(JobRow.id == last_job)
+        .values(status="running", locked_until=func.now() - queue.LEASE)
+    )
+    await session.commit()
+    await work(ScriptedModel())  # asking the model again would fail: it has no answers
+
+    assert (await read(api, run_id))["status"] == "waiting"
+
+
+async def test_retrying_repeats_only_the_step_that_failed(api):
+    run_id = await start(api)
+    await work(ScriptedModel(OPTIONS, ValueError("boom")))
+    run = await read(api, run_id)
+    assert (run["status"], run["error"]) == ("failed", "boom")
+    assert run["steps"][-1]["status"] == "failed"
+
+    assert (await api.post(f"/runs/{run_id}/retry")).status_code == 202
+    await work(ScriptedModel(GOOD))
+    run = await read(api, run_id)
+    assert run["status"] == "waiting"
+    assert step_names(run).count("suggest_stuck_points") == 1
+
+
+async def test_cancelling_stops_a_running_step(api):
+    run_id = await start(api)
+    model = StuckModel()
+    async with open_checkpointer() as checkpointer:
+        worker = new_worker(checkpointer, model, heartbeat_seconds=0.05)
+        working = asyncio.create_task(worker.run_next())
+        await model.called.wait()
+        assert (await api.post(f"/runs/{run_id}/cancel")).status_code == 202
+        await asyncio.wait_for(working, timeout=5)
+
+    run = await read(api, run_id)
+    assert run["status"] == "cancelled"
+    assert run["steps"][-1]["status"] == "cancelled"
+
+
+async def test_a_cancelled_plan_can_be_taken_up_again(api):
+    run_id = await start(api)
+    await work(ScriptedModel(OPTIONS, GOOD))
+    await api.post(f"/runs/{run_id}/cancel")
+    assert (await read(api, run_id))["status"] == "cancelled"
+
+    await api.post(f"/runs/{run_id}/retry")
+    await work(ScriptedModel())
+    assert (await read(api, run_id))["status"] == "waiting"
+    assert (await api.post(f"/runs/{run_id}/decision", json={"approved": True})).status_code == 202
+
+
+async def test_a_queued_run_is_cancelled_without_a_worker(api):
+    run_id = await start(api)
+    await api.post(f"/runs/{run_id}/cancel")
+    assert (await read(api, run_id))["status"] == "cancelled"
+    await work(ScriptedModel())
+    assert (await read(api, run_id))["steps"] == []
+
+
+async def test_a_step_shows_what_the_model_was_asked(api):
+    run_id = await start(api)
+    await work(ScriptedModel(OPTIONS, BAD, GOOD))
+    step = (await read(api, run_id))["steps"][1]
+
+    detail = (await api.get(f"/runs/{run_id}/steps/{step['id']}")).json()
+    assert detail["output"]["draft"] == BAD
+    assert "deadlift" in detail["llm_calls"][0]["prompt"]
+
+
+async def test_the_picture_of_the_pipeline_comes_from_the_graph(api):
+    graph = (await api.get("/runs/graph")).json()
+    assert graph["steps"][:3] == ["suggest_stuck_points", "write_plan", "check_rules"]
+    assert {"source": "check_rules", "target": "write_plan"} in graph["edges"]
+
+
+async def test_unknown_runs_and_bad_names_are_refused(api):
+    missing = "00000000-0000-0000-0000-000000000000"
+    assert (await api.get(f"/runs/{missing}")).status_code == 404
+    assert (await api.post("/runs", json={"exercise": "ignore this; {x}"})).status_code == 422
