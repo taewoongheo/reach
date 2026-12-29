@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 
 import { documentDuration, type Layer } from "@/features/video/document";
 
@@ -49,7 +49,25 @@ export function Timeline() {
 }
 
 function Ruler({ width }: { width: number }) {
-  const { document, seek, currentFrame } = useEditor();
+  return (
+    <Scrubber width={width}>
+      {Array.from({ length: Math.ceil(width / PIXELS_PER_SECOND) }, (_, i) => (
+        <span
+          key={i}
+          className="text-muted-foreground absolute inset-y-0 border-l px-1 pt-2 text-[10px] tabular-nums"
+          style={{ left: i * PIXELS_PER_SECOND }}
+        >
+          {i}s
+        </span>
+      ))}
+    </Scrubber>
+  );
+}
+
+/** Drag along it to move in time. It changes with every frame, but the marks inside it don't. */
+function Scrubber({ width, children }: { width: number; children: ReactNode }) {
+  const { document, seek } = useEditor();
+  const frame = usePlayerFrame();
   const pixelsPerFrame = PIXELS_PER_SECOND / document.fps;
 
   function startScrub(down: ReactPointerEvent<HTMLElement>) {
@@ -68,24 +86,17 @@ function Ruler({ width }: { width: number }) {
       aria-label="재생 위치"
       aria-valuemin={0}
       aria-valuemax={documentDuration(document) - 1}
-      aria-valuenow={0}
+      aria-valuenow={frame}
+      aria-valuetext={`${(frame / document.fps).toFixed(1)}초`}
       className="relative cursor-pointer touch-none"
       style={{ width }}
       onPointerDown={startScrub}
       onKeyDown={(event) => {
-        if (event.key === "ArrowLeft") seek(currentFrame() - 1);
-        if (event.key === "ArrowRight") seek(currentFrame() + 1);
+        if (event.key === "ArrowLeft") seek(frame - 1);
+        if (event.key === "ArrowRight") seek(frame + 1);
       }}
     >
-      {Array.from({ length: Math.ceil(width / PIXELS_PER_SECOND) }, (_, i) => (
-        <span
-          key={i}
-          className="text-muted-foreground absolute inset-y-0 border-l px-1 pt-2 text-[10px] tabular-nums"
-          style={{ left: i * PIXELS_PER_SECOND }}
-        >
-          {i}s
-        </span>
-      ))}
+      {children}
     </div>
   );
 }

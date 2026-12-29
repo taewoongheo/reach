@@ -603,6 +603,11 @@ export interface components {
         };
         /** Decision */
         Decision: {
+            /**
+             * Step Id
+             * Format: uuid
+             */
+            step_id: string;
             /** Approved */
             approved: boolean;
             /**

@@ -30,12 +30,14 @@ class Claim:
     cancel_requested: bool
 
 
-def enqueue(session: AsyncSession, kind: str, payload: dict[str, Any]) -> JobRow:
+def enqueue(
+    session: AsyncSession, kind: str, payload: dict[str, Any], *, id: uuid.UUID | None = None
+) -> JobRow:
     """Add a job to the caller's transaction.
 
     The caller commits, so the job and the change that needs it are saved together or not at all.
     """
-    job = JobRow(id=uuid.uuid4(), kind=kind, payload=payload)
+    job = JobRow(id=id or uuid.uuid4(), kind=kind, payload=payload)
     session.add(job)
     return job
 

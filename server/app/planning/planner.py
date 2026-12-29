@@ -34,7 +34,10 @@ async def write_draft(
     feedback: str | None = None,
     step_id: uuid.UUID | None = None,
 ) -> PlanDraft:
-    """Write a plan, or fix `previous` when there is something to fix."""
+    """Write a plan, or fix `previous` when there is something to fix.
+
+    Feedback can also come without a previous draft, when the person chose another stuck point.
+    """
     prompt = load_prompt(
         PROMPTS / "write_plan.md",
         exercise=exercise,
@@ -42,14 +45,14 @@ async def write_draft(
         beginner_words=stuck_point.beginner_words,
         cue=stuck_point.cue,
     )
-    problems = [f"- {v.slot or '전체'}: {v.message}" for v in violations or []]
     if feedback:
-        problems.append(f"- 검토한 사람의 말: {feedback}")
-    if previous and problems:
+        prompt += load_prompt(PROMPTS / "feedback.md", feedback=feedback)
+    if previous and (violations or feedback):
+        problems = [f"- {v.slot or '전체'}: {v.message}" for v in violations or []]
         prompt += load_prompt(
             PROMPTS / "revise_plan.md",
             draft=previous.model_dump_json(indent=2),
-            problems="\n".join(problems),
+            problems="\n".join(problems) or "규칙에 어긋난 곳은 없다.",
         )
     return await llm.ask(
         PlanDraft,

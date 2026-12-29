@@ -6,8 +6,9 @@ is running, what it gave, and what a person decided.
 
 import uuid
 from collections.abc import Collection
+from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Self
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,6 +21,26 @@ JOB_KIND = "pipeline.run"
 
 ACTIVE: tuple[RunStatus, ...] = ("queued", "running", "waiting")
 UNFINISHED: tuple[StepStatus, ...] = ("running", "waiting")
+
+
+@dataclass(frozen=True)
+class RunJob:
+    """What the queue carries for a run."""
+
+    id: uuid.UUID
+    run_id: uuid.UUID
+    decision: dict[str, Any] | None
+
+    def to_payload(self) -> dict[str, Any]:
+        return {"job_id": str(self.id), "run_id": str(self.run_id), "decision": self.decision}
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> Self:
+        return cls(
+            id=uuid.UUID(payload["job_id"]),
+            run_id=uuid.UUID(payload["run_id"]),
+            decision=payload["decision"],
+        )
 
 
 async def start(session: AsyncSession, content: ContentRow) -> RunRow:
@@ -41,14 +62,19 @@ async def exist_for(
 async def submit_decision(
     session: AsyncSession, run_id: uuid.UUID, decision: dict[str, Any]
 ) -> bool:
-    """Continue a waiting run. Return False when it isn't waiting, such as on a second click."""
+    """Continue a waiting run.
+
+    Return False when it isn't waiting, such as on a second click, or waits for a decision about
+    another step. The caller must not commit then.
+    """
     if not await _move(session, run_id, from_statuses=("waiting",), to="queued"):
         return False
-    step_id = await session.scalar(
+    waiting_step = await session.scalar(
         select(RunStepRow.id).where(RunStepRow.run_id == run_id, RunStepRow.status == "waiting")
     )
-    # The step the decision is about goes along, so it can't be taken as the answer to a later one.
-    await _enqueue(session, run_id, decision={**decision, "step_id": str(step_id)})
+    if str(waiting_step) != decision["step_id"]:
+        return False
+    await _enqueue(session, run_id, decision)
     return True
 
 
@@ -70,11 +96,16 @@ async def cancel(session: AsyncSession, run_id: uuid.UUID) -> bool:
     return True
 
 
-async def mark(run_id: uuid.UUID, status: RunStatus, error: str | None = None) -> None:
-    """Record where the work on a run ended up, including the step it was in."""
+async def mark(job: RunJob, status: RunStatus, error: str | None = None) -> None:
+    """Record where the work on a run ended up, including the step it was in.
+
+    A job that was slow to end changes nothing once the run has a newer job.
+    """
     async with SessionLocal() as session:
-        await _settle(session, run_id, status, error)
-        await session.commit()
+        current = select(RunRow).where(RunRow.id == job.run_id, RunRow.job_id == job.id)
+        if await session.scalar(current.with_for_update()):
+            await _settle(session, job.run_id, status, error)
+            await session.commit()
 
 
 async def start_step(run_id: uuid.UUID, name: str) -> uuid.UUID:
@@ -112,7 +143,8 @@ async def _enqueue(
     session: AsyncSession, run_id: uuid.UUID, decision: dict[str, Any] | None = None
 ) -> None:
     await session.flush()
-    job = queue.enqueue(session, JOB_KIND, {"run_id": str(run_id), "decision": decision})
+    job = RunJob(id=uuid.uuid4(), run_id=run_id, decision=decision)
+    queue.enqueue(session, JOB_KIND, job.to_payload(), id=job.id)
     await session.flush()
     await session.execute(update(RunRow).where(RunRow.id == run_id).values(job_id=job.id))
 

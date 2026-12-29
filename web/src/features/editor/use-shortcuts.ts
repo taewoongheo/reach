@@ -3,13 +3,15 @@ import { useEffect, useEffectEvent, useRef } from "react";
 import type { Layer } from "@/features/video/document";
 
 import { useEditor } from "./editor-context";
-import { addLayer, copyLayer, removeLayer } from "./edits";
+import { addLayer, copyLayer, isFull, removeLayer } from "./edits";
 
 export function useShortcuts() {
-  const { session, selected, select, player, replacing } = useEditor();
+  const { document, session, selected, select, player, replacing } =
+    useEditor();
   const clipboard = useRef<Layer | null>(null);
 
   function paste(layer: Layer) {
+    if (isFull(document)) return;
     const copy = copyLayer(layer);
     session.edit((document) => addLayer(document, copy));
     select(copy.id);

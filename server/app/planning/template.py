@@ -58,7 +58,7 @@ def hook(exercise: str) -> SceneDraft:
 def payoff(body_parts: list[str], picture: str) -> SceneDraft:
     subject = " and ".join(body_parts)
     # "Your legs get to work", but "your back gets to work".
-    plural = len(body_parts) > 1 or subject.endswith("s")
+    plural = len(body_parts) > 1 or subject == "feet" or subject.endswith("s")
     return SceneDraft(
         line=f"Your {subject} finally {'get' if plural else 'gets'} to work.",
         meaning=f"{subject}: 드디어 일하기 시작한다",

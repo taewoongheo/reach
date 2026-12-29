@@ -23,14 +23,18 @@ export function VideoResult({
   /** Then the run is about to make an mp4 itself. */
   runIsWorking: boolean;
 }) {
-  const { data: video } = useVideo(videoId);
-  const { data: renders } = useRenders(videoId, runIsWorking);
+  const { data: video, error: videoError } = useVideo(videoId);
+  const { data: renders, error: rendersError } = useRenders(
+    videoId,
+    runIsWorking,
+  );
   const createRender = useCreateRender(videoId);
-  if (!video || !renders) return null;
 
-  const [latest] = renders;
-  const finished = renders.find(({ status }) => status === "succeeded");
-  const outdated = latest?.version !== video.version;
+  const latest = renders?.[0];
+  const finished = renders?.find(({ status }) => status === "succeeded");
+  const outdated = video && finished && finished.version !== video.version;
+  const error =
+    createRender.error || (!video && videoError) || (!renders && rendersError);
 
   return (
     <section
@@ -53,7 +57,7 @@ export function VideoResult({
         {latest && <RenderState render={latest} />}
         {outdated && !isRendering(latest) && (
           <p className="text-amber-700">
-            마지막으로 만든 뒤에 편집본이 바뀌었습니다.
+            이 파일을 만든 뒤에 편집본이 바뀌었습니다.
           </p>
         )}
         <div className="flex gap-2">
@@ -68,7 +72,10 @@ export function VideoResult({
             variant="outline"
             size="sm"
             disabled={
-              runIsWorking || isRendering(latest) || createRender.isPending
+              !renders ||
+              runIsWorking ||
+              isRendering(latest) ||
+              createRender.isPending
             }
             onClick={() => createRender.mutate()}
           >
@@ -85,9 +92,9 @@ export function VideoResult({
             </Button>
           )}
         </div>
-        {createRender.error && (
+        {error && (
           <p role="alert" className="text-destructive">
-            {createRender.error.message}
+            {error.message}
           </p>
         )}
       </div>

@@ -3,6 +3,7 @@
 import json
 import os
 import tempfile
+import uuid
 from collections.abc import Callable
 from pathlib import Path
 
@@ -21,8 +22,9 @@ class RenderError(Exception):
 async def render_mp4(
     document: VideoDocument, output: Path, on_progress: Callable[[float], None]
 ) -> None:
-    # Written under another name first, so a half-finished file is never taken for a result.
-    unfinished = output.with_name(f"unfinished-{output.name}")
+    # Written under a name of its own first, so a half-finished file is never taken for a result,
+    # and a second worker with the same render doesn't write into it.
+    unfinished = output.with_name(f"unfinished-{uuid.uuid4()}.mp4")
     try:
         request = {"document": document, "video": unfinished}
         await _run(request, on_progress, VIDEO_TIMEOUT_SECONDS)

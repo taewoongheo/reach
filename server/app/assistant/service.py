@@ -79,6 +79,10 @@ async def answer(
             yield Finished(changed=draft.is_changed)
         except LLMError as error:
             yield Failed(message=str(error))
+        except store.UnknownFile:
+            yield Failed(
+                message="없는 파일을 넣으려고 해서 저장하지 않았습니다. 다시 요청해 주세요"
+            )
         except store.VersionConflict:
             yield Failed(message="그사이 영상이 바뀌어서 저장하지 못했습니다")
         except Exception:

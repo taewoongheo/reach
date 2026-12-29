@@ -129,8 +129,9 @@ class VideoDocument(Strict):
         return max((layer.end for layer in self.layers), default=self.fps)
 
     @property
-    def asset_ids(self) -> set[uuid.UUID]:
-        return {layer.asset_id for layer in self.layers if hasattr(layer, "asset_id")}
+    def files(self) -> set[tuple[uuid.UUID, str]]:
+        """The uploaded files the layers use, each with what it is used as, such as "image"."""
+        return {(layer.asset_id, layer.kind) for layer in self.layers if hasattr(layer, "asset_id")}
 
     @model_validator(mode="after")
     def layers_are_consistent(self):

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.tables import VideoRevisionRow, VideoRow
+from app.tables import AssetRow, VideoRevisionRow, VideoRow
 from app.video.document import VideoDocument
 
 MAX_REVISIONS = 200
@@ -14,6 +14,10 @@ MAX_REVISIONS = 200
 
 class VideoNotFound(Exception):
     pass
+
+
+class UnknownFile(Exception):
+    """A layer shows a file that was never uploaded, or one of another kind."""
 
 
 class VersionConflict(Exception):
@@ -43,16 +47,37 @@ async def create(session: AsyncSession, run_id: uuid.UUID, document: VideoDocume
 
 
 async def load(session: AsyncSession, video_id: uuid.UUID) -> Video:
-    video = await session.get(VideoRow, video_id)
-    if video is None:
+    # One statement, so the document is never paired with the version of another moment.
+    query = (
+        select(VideoRow, VideoRevisionRow.document)
+        .join(
+            VideoRevisionRow,
+            (VideoRevisionRow.video_id == VideoRow.id)
+            & (VideoRevisionRow.number == VideoRow.revision),
+        )
+        .where(VideoRow.id == video_id)
+        .execution_options(populate_existing=True)
+    )
+    found = (await session.execute(query)).one_or_none()
+    if found is None:
         raise VideoNotFound
-    return await _view(session, video)
+    video, document = found
+    first, last = await _revision_range(session, video_id)
+    return Video(
+        id=video.id,
+        run_id=video.run_id,
+        version=video.version,
+        document=VideoDocument.model_validate(document),
+        can_undo=video.revision > first,
+        can_redo=video.revision < last,
+    )
 
 
 async def save(
     session: AsyncSession, video_id: uuid.UUID, version: int, document: VideoDocument
 ) -> Video:
     """Add a revision after the current one. Whatever was undone before it is gone."""
+    await _check_files(session, document)
     video = await _lock(session, video_id, version)
     await session.execute(
         delete(VideoRevisionRow).where(
@@ -65,7 +90,7 @@ async def save(
     video.version += 1
     session.add(revision(video, document))
     await session.flush()
-    return await _view(session, video)
+    return await load(session, video_id)
 
 
 async def undo(session: AsyncSession, video_id: uuid.UUID, version: int) -> Video:
@@ -84,7 +109,14 @@ async def _step(session: AsyncSession, video_id: uuid.UUID, version: int, by: in
         video.revision = target
         video.version += 1
         await session.flush()
-    return await _view(session, video)
+    return await load(session, video_id)
+
+
+async def _check_files(session: AsyncSession, document: VideoDocument) -> None:
+    ids = {id for id, _ in document.files}
+    uploaded = await session.execute(select(AssetRow.id, AssetRow.kind).where(AssetRow.id.in_(ids)))
+    if not document.files <= {tuple(row) for row in uploaded}:
+        raise UnknownFile
 
 
 async def _lock(session: AsyncSession, video_id: uuid.UUID, version: int) -> VideoRow:
@@ -96,19 +128,6 @@ async def _lock(session: AsyncSession, video_id: uuid.UUID, version: int) -> Vid
     if video.version != version:
         raise VersionConflict
     return video
-
-
-async def _view(session: AsyncSession, video: VideoRow) -> Video:
-    current = await session.get_one(VideoRevisionRow, (video.id, video.revision))
-    first, last = await _revision_range(session, video.id)
-    return Video(
-        id=video.id,
-        run_id=video.run_id,
-        version=video.version,
-        document=VideoDocument.model_validate(current.document),
-        can_undo=video.revision > first,
-        can_redo=video.revision < last,
-    )
 
 
 async def _revision_range(session: AsyncSession, video_id: uuid.UUID) -> tuple[int, int]:

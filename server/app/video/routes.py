@@ -123,6 +123,10 @@ async def change(session: SessionDep, operation) -> VideoView:
         video = await operation
     except store.VideoNotFound as error:
         raise HTTPException(status_code=404, detail="영상을 찾을 수 없습니다") from error
+    except store.UnknownFile as error:
+        raise HTTPException(
+            status_code=422, detail="올린 적이 없는 파일을 쓰는 요소가 있습니다"
+        ) from error
     except store.VersionConflict as error:
         raise HTTPException(
             status_code=409, detail="다른 곳에서 먼저 고쳤습니다. 최신 편집본을 불러오세요"

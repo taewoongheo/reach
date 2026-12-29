@@ -7,9 +7,10 @@ import pytest
 from pydantic import ValidationError
 
 from app.planning.template import build_plan
+from app.tables import AssetRow
 from app.video import renders, store
 from app.video.assemble import FPS, assemble
-from app.video.document import ShapeLayer, TextLayer, VideoDocument, VideoLayer
+from app.video.document import ImageLayer, ShapeLayer, TextLayer, VideoDocument, VideoLayer
 from app.video.renderer import RenderError, render_frames, render_mp4
 from tests.planning_samples import DEADLIFT
 from tests.video_samples import document
@@ -59,6 +60,25 @@ async def test_only_the_last_revisions_are_kept(client, video, monkeypatch):
     for _ in range(5):
         video = await step(client, video, "undo")
     assert text_of(video) == "two"
+
+
+async def test_a_layer_can_only_show_a_file_that_was_uploaded(client, session, video):
+    sound = AssetRow(id=uuid.uuid4(), name="a.mp3", kind="audio", content_type="audio/mpeg")
+    session.add(sound)
+    await session.commit()
+    layer = {"name": "a", "duration": 1, "width": 9, "height": 9}
+
+    async def save_picture(asset_id) -> int:
+        picture = ImageLayer(asset_id=asset_id, **layer)
+        body = VideoDocument(layers=[picture]).model_dump(mode="json")
+        path = f"/videos/{video['id']}"
+        return (await client.put(path, json={"version": 1, "document": body})).status_code
+
+    assert await save_picture(uuid.uuid4()) == 422
+    assert await save_picture(sound.id) == 422
+    sound.kind = "image"
+    await session.commit()
+    assert await save_picture(sound.id) == 200
 
 
 def test_an_edit_with_a_misspelled_field_is_refused():

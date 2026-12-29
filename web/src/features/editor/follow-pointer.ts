@@ -9,21 +9,29 @@ export function followPointer(
   down.preventDefault();
   down.stopPropagation();
   const target: HTMLElement = down.currentTarget;
-  const { clientX, clientY } = down;
+  const { clientX, clientY, pointerId } = down;
   // The element keeps getting events when the pointer leaves it.
-  target.setPointerCapture(down.pointerId);
+  target.setPointerCapture(pointerId);
 
   const listening = new AbortController();
-  const options = { signal: listening.signal };
-  const end = () => {
+  function listen(
+    type: "pointermove" | "pointerup" | "pointercancel",
+    react: (event: PointerEvent) => void,
+  ) {
+    target.addEventListener(
+      type,
+      // A second finger on the same element sends its events here too.
+      (event) => event.pointerId === pointerId && react(event),
+      { signal: listening.signal },
+    );
+  }
+  function end() {
     listening.abort();
     onEnd?.();
-  };
-  target.addEventListener(
-    "pointermove",
-    (event) => onMove(event.clientX - clientX, event.clientY - clientY, event),
-    options,
+  }
+  listen("pointermove", (event) =>
+    onMove(event.clientX - clientX, event.clientY - clientY, event),
   );
-  target.addEventListener("pointerup", end, options);
-  target.addEventListener("pointercancel", end, options);
+  listen("pointerup", end);
+  listen("pointercancel", end);
 }

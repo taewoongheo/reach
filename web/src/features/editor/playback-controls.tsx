@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { documentDuration } from "@/features/video/document";
 
 import { useEditor, usePlayerFrame } from "./editor-context";
-import { canSplit, splitLayer } from "./edits";
+import { canSplit, isFull, splitLayer } from "./edits";
 
 export function PlaybackControls({
   showGuides,
@@ -52,7 +52,7 @@ export function PlaybackControls({
         variant="ghost"
         size="sm"
         className="ml-auto"
-        disabled={!selected || !canSplit(selected, frame)}
+        disabled={!selected || !canSplit(selected, frame) || isFull(document)}
         onClick={() =>
           selected &&
           session.edit((document) => splitLayer(document, selected.id, frame))

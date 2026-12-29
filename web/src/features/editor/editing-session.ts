@@ -23,6 +23,7 @@ export class EditingSession {
   #listeners = new Set<() => void>();
   #timer: ReturnType<typeof setTimeout> | undefined;
   #lastCall: Promise<unknown> = Promise.resolve();
+  #replacements = 0;
 
   constructor(video: Video) {
     this.#state = {
@@ -56,13 +57,18 @@ export class EditingSession {
     clearTimeout(this.#timer);
     // Saving again can't resolve a conflict. The user has to choose first.
     if (!this.#state.problem?.conflict)
-      this.#timer = setTimeout(() => this.flush(), SAVE_AFTER_MS);
+      this.#timer = setTimeout(
+        () => this.#call(() => this.#save()),
+        SAVE_AFTER_MS,
+      );
   }
 
-  /** Save now. Returns whether the server has everything. */
-  flush() {
+  /** Save now. Returns whether the server has everything, also what was changed meanwhile. */
+  async flush() {
     clearTimeout(this.#timer);
-    return this.#call(() => this.#save());
+    while (await this.#call(() => this.#save()))
+      if (!this.hasUnsavedChanges) return true;
+    return false;
   }
 
   undo() {
@@ -95,12 +101,15 @@ export class EditingSession {
   }
 
   async #replace(fetchNext: () => Promise<Video>) {
+    this.#replacements += 1;
     this.#set({ replacing: true });
     const succeeded = await this.#call(async () => {
       const video = await fetchNext();
       this.#set({ document: video.document, saved: video });
     });
-    this.#set({ replacing: false });
+    this.#replacements -= 1;
+    // Another one may be waiting, such as after two quick clicks on undo.
+    this.#set({ replacing: this.#replacements > 0 });
     return succeeded;
   }
 

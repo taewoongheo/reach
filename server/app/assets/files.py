@@ -31,6 +31,14 @@ KINDS: dict[str, AssetKind] = {
     "audio/x-wav": "audio",
 }
 
+# The names ffprobe has for the insides of these files.
+MP4 = "mov,mp4,m4a,3gp,3g2,mj2"
+FORMATS: dict[AssetKind, set[str]] = {
+    "image": {"png_pipe", "jpeg_pipe", "webp_pipe"},
+    "video": {MP4, "matroska,webm"},
+    "audio": {MP4, "mp3", "wav"},
+}
+
 
 class BadFile(Exception):
     pass
@@ -89,10 +97,12 @@ async def inspect(path: Path, kind: AssetKind) -> MediaInfo:
         raise BadFile("읽을 수 없는 파일입니다")
     found = json.loads(result.stdout)
 
+    if found["format"]["format_name"] not in FORMATS[kind]:
+        raise BadFile("파일의 내용이 확장자와 다릅니다")
     if not found.get("streams"):
         raise BadFile("파일 안에 재생할 내용이 없습니다")
     [stream] = found["streams"]
-    duration = found.get("format", {}).get("duration")
+    duration = found["format"].get("duration")
     if kind != "image" and duration is None:
         raise BadFile("길이를 알 수 없는 파일입니다")
     width, height = stream.get("width"), stream.get("height")

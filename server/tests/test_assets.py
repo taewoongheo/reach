@@ -70,6 +70,29 @@ async def test_a_refused_file_leaves_nothing_behind(
     assert stored_files() == before
 
 
+async def test_a_video_that_is_sent_as_a_picture_is_refused(client, session, tmp_path):
+    clip = make_media(tmp_path / "a.mp4", "testsrc=size=64x48:rate=30:duration=1")
+    assert (await upload(client, "a.png", clip, "image/png")).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("name", "content_type", "source"),
+    [
+        ("a.png", "image/png", "testsrc=size=64x48:duration=0.04"),
+        ("a.jpg", "image/jpeg", "testsrc=size=64x48:duration=0.04"),
+        ("a.webm", "video/webm", "testsrc=size=64x48:duration=0.2"),
+        ("a.mp3", "audio/mpeg", "sine=duration=0.2"),
+        ("a.m4a", "audio/mp4", "sine=duration=0.2"),
+        ("a.wav", "audio/wav", "sine=duration=0.2"),
+    ],
+)
+async def test_every_kind_of_file_is_accepted(
+    client, session, tmp_path, name, content_type, source
+):
+    content = make_media(tmp_path / name, source)
+    assert (await upload(client, name, content, content_type)).status_code == 201
+
+
 async def test_a_file_that_is_too_big_is_refused(client, session, stored_files, monkeypatch):
     monkeypatch.setattr(files, "MAX_BYTES", 10)
     before = stored_files()

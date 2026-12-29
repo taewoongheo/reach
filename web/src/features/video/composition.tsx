@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { ComponentProps, CSSProperties } from "react";
 import {
   AbsoluteFill,
   getRemotionEnvironment,
@@ -87,10 +87,7 @@ function boxStyle(layer: Layer): CSSProperties {
 }
 
 function VideoView({ layer, src }: { layer: LayerOf<"video">; src: string }) {
-  // The renderer takes exact frames out of the file. A browser can only play it.
-  const Video = getRemotionEnvironment().isRendering
-    ? OffthreadVideo
-    : Html5Video;
+  const Video = getRemotionEnvironment().isRendering ? ExactVideo : Html5Video;
   return (
     <div style={boxStyle(layer)}>
       <Looped layer={layer}>
@@ -108,6 +105,14 @@ function VideoView({ layer, src }: { layer: LayerOf<"video">; src: string }) {
       </Looped>
     </div>
   );
+}
+
+/**
+ * The renderer takes exact frames out of the file, where a browser can only play it. Without
+ * `transparent` the see-through parts of a WebM would be filled.
+ */
+function ExactVideo(props: ComponentProps<typeof OffthreadVideo>) {
+  return <OffthreadVideo transparent {...props} />;
 }
 
 function AudioView({ layer, src }: { layer: LayerOf<"audio">; src: string }) {

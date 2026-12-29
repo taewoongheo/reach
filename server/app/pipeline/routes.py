@@ -30,6 +30,8 @@ class NewRun(BaseModel):
 
 
 class Decision(BaseModel):
+    # The waiting step whose plan was on the screen. A newer plan needs a decision of its own.
+    step_id: uuid.UUID
     approved: bool
     # Both are used only when the plan is sent back.
     chosen: int = Field(default=0, ge=0, le=2)
@@ -110,8 +112,9 @@ async def read_step(id: uuid.UUID, step_id: uuid.UUID, session: SessionDep) -> S
 @router.post("/{id}/decision", status_code=202)
 async def decide(id: uuid.UUID, decision: Decision, session: SessionDep) -> None:
     await load_run(session, id)
-    if not await runs.submit_decision(session, id, decision.model_dump()):
-        raise HTTPException(status_code=409, detail="승인을 기다리는 실행이 아닙니다")
+    if not await runs.submit_decision(session, id, decision.model_dump(mode="json")):
+        detail = "이미 결정했거나, 그사이 기획이 바뀌었습니다"
+        raise HTTPException(status_code=409, detail=detail)
     await session.commit()
 
 

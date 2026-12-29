@@ -8,10 +8,17 @@ import type { Schemas } from "@/lib/api-client";
 
 // Every function here returns a new value and changes nothing it was given.
 
-const MAX_FRAMES = 108_000; // The same limit as in server/app/video/document.py
-const IMAGE_SECONDS = 5;
+// The same limits as in server/app/video/document.py
+const MAX_FRAMES = 108_000;
+export const MAX_LAYERS = 200;
 
+export function isFull(document: VideoDocument) {
+  return document.layers.length >= MAX_LAYERS;
+}
+
+/** Add a layer in front. A full document stays as it is, because it couldn't be saved. */
 export function addLayer(document: VideoDocument, layer: Layer): VideoDocument {
+  if (isFull(document)) return document;
   return { ...document, layers: [...document.layers, layer] };
 }
 
@@ -56,12 +63,16 @@ export function canSplit(layer: Layer, frame: number) {
   return frame > layer.start && frame < layerEnd(layer);
 }
 
-/** Cut a layer in two at a frame of the video. */
+/**
+ * Cut a layer in two at a frame of the video. A file that loops starts over in the second half,
+ * because a layer can't say where in the loop it begins.
+ */
 export function splitLayer(
   document: VideoDocument,
   id: string,
   frame: number,
 ): VideoDocument {
+  if (isFull(document)) return document;
   return {
     ...document,
     layers: document.layers.flatMap((layer) => {
@@ -129,8 +140,7 @@ export function newTextLayer(document: VideoDocument, start: number): Layer {
     kind: "text",
     name: "텍스트",
     text: "텍스트",
-    start,
-    duration: document.fps * 3,
+    ...lasting(document, start, 3),
     font_family: "Inter",
     font_size: 64,
     font_weight: 700,
@@ -158,8 +168,7 @@ export function newShapeLayer(
     kind: "shape",
     name: "도형",
     shape,
-    start,
-    duration: document.fps * 3,
+    ...lasting(document, start, 3),
     color: "#111111",
     stroke_color: "#111111",
     stroke_width: 0,
@@ -187,25 +196,20 @@ export function newMediaLayer(
     ),
     name: asset.name,
     asset_id: asset.id,
-    start,
   };
   if (asset.kind === "image")
     return {
       ...box,
+      ...lasting(document, start, 5),
       kind: "image",
-      duration: document.fps * IMAGE_SECONDS,
       fit: "cover",
     };
 
-  const frames = clamp(
-    Math.floor((asset.duration_seconds ?? 0) * document.fps),
-    1,
-    MAX_FRAMES - start,
-  );
+  const seconds = asset.duration_seconds ?? 0;
   const media = {
     ...box,
-    duration: frames,
-    source_frames: frames,
+    ...lasting(document, start, seconds),
+    source_frames: lasting(document, 0, seconds).duration,
     trim_start: 0,
     volume: 1,
     loop: false,
@@ -213,6 +217,12 @@ export function newMediaLayer(
   return asset.kind === "audio"
     ? { ...media, kind: "audio" }
     : { ...media, kind: "video", fit: "cover", crop_x: 50, crop_y: 50 };
+}
+
+/** From a frame on, for as long as the longest allowed video leaves room. */
+function lasting(document: VideoDocument, start: number, seconds: number) {
+  const frames = Math.floor(seconds * document.fps);
+  return { start, duration: clamp(frames, 1, MAX_FRAMES - start) };
 }
 
 /** What every new layer has: its own id, and a box in the middle of the picture. */

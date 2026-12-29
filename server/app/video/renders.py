@@ -20,6 +20,7 @@ from app.video.store import Video
 
 JOB_KIND = "video.render"
 SAVE_PROGRESS_SECONDS = 0.5
+UNFINISHED: tuple[RenderStatus, ...] = ("queued", "running")
 
 # Rendering uses every core it gets, so two at once would only take turns.
 one_at_a_time = asyncio.Semaphore(1)
@@ -52,9 +53,21 @@ async def find_unfinished(session: AsyncSession, video: Video) -> RenderRow | No
         .order_by(RenderRow.created_at.desc())
         .limit(1)
     )
-    if newest and newest.version == video.version and newest.status in ("queued", "running"):
+    if newest and newest.version == video.version and newest.status in UNFINISHED:
         return newest
     return None
+
+
+async def abandon(run_id: uuid.UUID) -> None:
+    """Close what is left of a run that stopped, because its worker may have died in a render."""
+    video = select(VideoRow.id).where(VideoRow.run_id == run_id).scalar_subquery()
+    async with SessionLocal() as session:
+        await session.execute(
+            update(RenderRow)
+            .where(RenderRow.video_id == video, RenderRow.status.in_(UNFINISHED))
+            .values(status="cancelled", finished_at=func.now())
+        )
+        await session.commit()
 
 
 def enqueue(session: AsyncSession, render: RenderRow) -> None:
@@ -118,12 +131,14 @@ class Progress:
 
 
 async def mark(render_id: uuid.UUID, status: RenderStatus, error: str | None = None) -> None:
-    unfinished = status in ("queued", "running")
-    values = {"status": status, "error": error, "finished_at": None if unfinished else func.now()}
+    finished_at = None if status in UNFINISHED else func.now()
+    values = {"status": status, "error": error, "finished_at": finished_at}
     if status == "succeeded":
         values["progress"] = 1.0
     async with SessionLocal() as session:
-        await session.execute(update(RenderRow).where(RenderRow.id == render_id).values(values))
+        # Of two workers with the same render, the slower one must not undo the result of the other.
+        unless_done = (RenderRow.id == render_id, RenderRow.status != "succeeded")
+        await session.execute(update(RenderRow).where(*unless_done).values(values))
         await session.commit()
 
 

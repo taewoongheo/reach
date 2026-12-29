@@ -7,7 +7,14 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Layer, LayerOf } from "@/features/video/document";
 
 import { useEditor } from "./editor-context";
-import { addLayer, copyLayer, moveInTime, removeLayer, trimEnd } from "./edits";
+import {
+  addLayer,
+  copyLayer,
+  isFull,
+  moveInTime,
+  removeLayer,
+  trimEnd,
+} from "./edits";
 import { ColorField, Field, NumberField, SelectField } from "./fields";
 
 const MAX_LENGTH = 7680;
@@ -46,7 +53,7 @@ function VideoSettings() {
 }
 
 function LayerSettings({ layer }: { layer: Layer }) {
-  const { session, select, updateLayer } = useEditor();
+  const { document, session, select, updateLayer } = useEditor();
   return (
     <>
       <Group title="요소">
@@ -69,6 +76,7 @@ function LayerSettings({ layer }: { layer: Layer }) {
           <Button
             variant="outline"
             size="sm"
+            disabled={isFull(document)}
             onClick={() => {
               const copy = copyLayer(layer);
               session.edit((document) => addLayer(document, copy));

@@ -24,6 +24,7 @@ export function RunView() {
   if (!run)
     return <p className="text-muted-foreground text-sm">불러오는 중…</p>;
 
+  const lastStep = run.steps.at(-1);
   return (
     <>
       <PageHeader title={videoTitle(run.exercise)}>
@@ -33,11 +34,12 @@ export function RunView() {
       <div className="space-y-6">
         <PipelineGraph steps={run.steps} onOpen={setOpenStep} />
         {run.error && <ErrorMessage message={run.error} />}
-        {run.status === "waiting" && run.chosen !== null && (
+        {run.status === "waiting" && lastStep && run.chosen !== null && (
           // A new plan resets the form, which the key does by making a new one.
           <PlanReview
-            key={run.steps.at(-1)?.id}
+            key={lastStep.id}
             runId={run.id}
+            stepId={lastStep.id}
             stuckPoints={run.stuck_points}
             chosen={run.chosen}
           />
