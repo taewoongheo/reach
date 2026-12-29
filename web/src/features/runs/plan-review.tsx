@@ -18,12 +18,14 @@ export function PlanReview({
   stepId,
   stuckPoints,
   chosen: current,
+  onDecided,
 }: {
   runId: string;
   /** The waiting step this plan belongs to. */
   stepId: string;
   stuckPoints: StuckPoint[];
   chosen: number;
+  onDecided: () => void;
 }) {
   const [chosen, setChosen] = useState(current);
   const [feedback, setFeedback] = useState("");
@@ -32,23 +34,19 @@ export function PlanReview({
   const wantsChange = chosen !== current || feedback.trim() !== "";
 
   return (
-    <section className="rounded-xl border p-5" aria-labelledby="review-title">
-      <h2 id="review-title" className="font-semibold">
-        이 기획으로 만들까요?
-      </h2>
-
-      <fieldset className="mt-4">
-        <legend className="text-sm font-medium">Day 1의 막힘</legend>
+    <>
+      <fieldset className="mt-6">
+        <legend className="text-sm font-semibold">Day 1의 막힘</legend>
         <p className="text-muted-foreground text-xs">
           조사 없이 모델이 제안한 후보입니다. 바꾸면 처음부터 다시 씁니다.
         </p>
-        <div className="mt-2 grid gap-2 lg:grid-cols-3">
+        <div className="mt-2 space-y-2">
           {stuckPoints.map((point, index) => (
             <label
               key={point.title}
               className={cn(
-                "cursor-pointer rounded-lg border p-3 text-sm",
-                chosen === index && "border-foreground ring-foreground ring-1",
+                "has-focus-visible:ring-ring/60 block cursor-pointer rounded-xl border p-3 text-sm has-focus-visible:ring-3",
+                chosen === index && "border-foreground bg-muted/60",
               )}
             >
               <input
@@ -70,7 +68,7 @@ export function PlanReview({
         </div>
       </fieldset>
 
-      <div className="mt-4">
+      <div className="mt-5">
         <Label htmlFor="feedback">고칠 점</Label>
         <Textarea
           id="feedback"
@@ -82,11 +80,15 @@ export function PlanReview({
         />
       </div>
 
-      <div className="mt-4 flex items-center gap-2">
+      {/* In reach however long the plan is. */}
+      <div className="bg-background sticky bottom-0 -mx-6 mt-4 flex flex-wrap items-center gap-2 border-t px-6 py-3">
         <Button
           disabled={wantsChange || decide.isPending}
           onClick={() =>
-            decide.mutate({ step_id: stepId, approved: true, chosen: current })
+            decide.mutate(
+              { step_id: stepId, approved: true, chosen: current },
+              { onSuccess: onDecided },
+            )
           }
         >
           승인하고 영상 만들기
@@ -95,12 +97,15 @@ export function PlanReview({
           variant="outline"
           disabled={!wantsChange || decide.isPending}
           onClick={() =>
-            decide.mutate({
-              step_id: stepId,
-              approved: false,
-              chosen,
-              feedback: feedback.trim() || null,
-            })
+            decide.mutate(
+              {
+                step_id: stepId,
+                approved: false,
+                chosen,
+                feedback: feedback.trim() || null,
+              },
+              { onSuccess: onDecided },
+            )
           }
         >
           다시 기획
@@ -111,6 +116,6 @@ export function PlanReview({
           </p>
         )}
       </div>
-    </section>
+    </>
   );
 }

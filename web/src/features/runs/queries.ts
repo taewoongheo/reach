@@ -1,12 +1,15 @@
 import {
   keepPreviousData,
+  skipToken,
   useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
   type Query,
 } from "@tanstack/react-query";
+import { useMemo } from "react";
 
+import { isRendering } from "@/features/video/queries";
 import { api, unwrap, type Schemas } from "@/lib/api-client";
 
 export type RunSummary = Schemas["RunSummary"];
@@ -16,6 +19,7 @@ export type RunStatus = RunSummary["status"];
 export type StepView = Schemas["StepView"];
 export type StepStatus = StepView["status"];
 export type Decision = Schemas["Decision"];
+export type Board = Schemas["Board"];
 
 const POLL_MS = 1000;
 const HISTORY_PAGE = 30;
@@ -24,13 +28,35 @@ export function isWorking(status: RunStatus) {
   return status === "queued" || status === "running";
 }
 
-export function useRuns() {
-  return useQuery({
-    queryKey: ["runs"],
-    queryFn: () => unwrap(api.GET("/runs")),
-    refetchInterval: (query: Query<RunRecord[]>) =>
-      query.state.data?.some((run) => isWorking(run.status)) && POLL_MS,
+/** Whether a run can change without anyone touching it. */
+function isBusy(run: RunDetail) {
+  return isWorking(run.status) || isRendering(run.newest_render);
+}
+
+/**
+ * What is in production, newest first. A run that is asked for by its id joins the others, also
+ * when its content is already posted.
+ */
+export function useBoard(askedFor: string | null) {
+  const board = useQuery({
+    queryKey: ["runs", "board"],
+    queryFn: () => unwrap(api.GET("/runs/board")),
+    refetchInterval: (query: Query<Board>) =>
+      query.state.data?.runs.some(isBusy) && POLL_MS,
   });
+  const isMissing =
+    askedFor !== null && board.data?.runs.every(({ id }) => id !== askedFor);
+  const { data: other, error } = useRun(isMissing ? askedFor : null);
+
+  const runs = useMemo(
+    () =>
+      board.data &&
+      [...board.data.runs, ...(other ? [other] : [])].sort((a, b) =>
+        b.created_at.localeCompare(a.created_at),
+      ),
+    [board.data, other],
+  );
+  return { runs, summary: board.data?.summary, error: board.error ?? error };
 }
 
 export function useRunHistory(filter: {
@@ -53,13 +79,16 @@ export function useRunHistory(filter: {
   });
 }
 
-export function useRun(id: string) {
+/** Without an id it asks for nothing. */
+export function useRun(id: string | null) {
   return useQuery({
     queryKey: ["runs", id],
-    queryFn: () => unwrap(api.GET("/runs/{id}", { params: { path: { id } } })),
+    queryFn: id
+      ? () => unwrap(api.GET("/runs/{id}", { params: { path: { id } } }))
+      : skipToken,
     // Ask again while the worker is busy, and stop when nothing can change by itself.
     refetchInterval: (query: Query<RunDetail>) =>
-      query.state.data && isWorking(query.state.data.status) && POLL_MS,
+      query.state.data && isBusy(query.state.data) && POLL_MS,
   });
 }
 

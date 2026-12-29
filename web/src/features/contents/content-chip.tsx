@@ -48,10 +48,11 @@ export function ContentChip({
 }
 
 function describe(content: Content) {
-  if (content.published_on)
-    return content.views === null
-      ? "게시함"
-      : `조회 ${formatNumber(content.views)}`;
+  if (content.published_on) {
+    const views = content.posts.flatMap(({ views }) => views ?? []);
+    if (views.length === 0) return "게시함";
+    return `조회 ${formatNumber(views.reduce((sum, count) => sum + count))}`;
+  }
   const latestRun = content.runs.at(0);
   return latestRun ? RUN_STATUS_LABELS[latestRun.status] : "기획 전";
 }

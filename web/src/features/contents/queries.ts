@@ -10,6 +10,9 @@ import { api, unwrap, type Schemas } from "@/lib/api-client";
 export type Content = Schemas["Content"];
 export type NewContent = Schemas["NewContent"];
 export type ContentChanges = Schemas["ContentChanges"];
+export type NewPosts = Schemas["NewPosts"];
+export type Post = Schemas["Post"];
+export type PostChanges = Schemas["PostChanges"];
 
 export function useContents(start: string, end: string) {
   return useQuery({
@@ -57,6 +60,29 @@ export function useStartRun() {
   );
 }
 
+export function useAddPosts(contentId: string) {
+  return useContentMutation((body: NewPosts) =>
+    unwrap(
+      api.POST("/contents/{id}/posts", {
+        params: { path: { id: contentId } },
+        body,
+      }),
+    ),
+  );
+}
+
+export function useChangePost(id: string) {
+  return useContentMutation((body: PostChanges) =>
+    unwrap(api.PATCH("/posts/{id}", { params: { path: { id } }, body })),
+  );
+}
+
+export function useDeletePost(id: string) {
+  return useContentMutation(() =>
+    unwrap(api.DELETE("/posts/{id}", { params: { path: { id } } })),
+  );
+}
+
 /** A change can move a content from one list to another, so all of them are read again. */
 function useContentMutation<Input, Output>(
   mutationFn: (input: Input) => Promise<Output>,
@@ -65,6 +91,11 @@ function useContentMutation<Input, Output>(
   return useMutation({
     mutationFn,
     // Returned, so the mutation is over only when the lists show the change.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["contents"] }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["contents"] }),
+        // The canvas shows only what is not posted yet.
+        queryClient.invalidateQueries({ queryKey: ["runs"] }),
+      ]),
   });
 }
