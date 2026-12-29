@@ -42,7 +42,8 @@ async def make_scenes(
 ) -> dict[Slot, uuid.UUID]:
     """Make all scenes at the same time, and return their files.
 
-    Scenes that an earlier attempt finished are not made again.
+    Scenes that an earlier attempt finished are not made again. If there are lit scenes, the
+    MUSCLE_GUIDE has to be one of them.
     """
     character = [reference(name) for name in CHARACTER]
     lit = character + [reference(name) for name in LIT_MUSCLES]
@@ -54,6 +55,8 @@ async def make_scenes(
             return await order.fulfil(references)
 
         async def make_lit_scenes() -> list[GenerationRow]:
+            if not LIT & set(shots):
+                return []
             guide = await make(MUSCLE_GUIDE, lit)
             references = [*lit, files.path_of(guide.source_asset_id)]
             others = [slot for slot in shots if slot in LIT and slot != MUSCLE_GUIDE]

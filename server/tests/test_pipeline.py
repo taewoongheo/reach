@@ -1,72 +1,34 @@
 import asyncio
 from contextlib import contextmanager, suppress
+from typing import get_args
 
-import pytest
 from sqlalchemy import event, func, select, update
 
 from app.db import engine
 from app.jobs import queue
-from app.jobs.worker import Worker
 from app.pipeline import runs
 from app.pipeline.checkpoints import open_checkpointer
-from app.pipeline.executor import PipelineExecutor
-from app.pipeline.graph import MAX_WRITES, build_graph
+from app.pipeline.graph import MAX_WRITES
 from app.pipeline.runs import RunJob
+from app.pipeline.state import StepName
+from app.pipeline.steps import STEPS
 from app.tables import JobRow, RenderRow
 from app.video import renders
 from app.video.renderer import RenderError
-from tests.fakes import ScriptedModel, StuckModel, client
-from tests.planning_samples import DEADLIFT, STUCK_POINTS
-from tests.production_samples import EPISODE
-
-OPTIONS = STUCK_POINTS.model_dump()
-GOOD = DEADLIFT.model_dump()
-SHOTS = EPISODE.model_dump()
-BAD = DEADLIFT.model_copy(update={"muscles": ["glutes"]}).model_dump()
-
-
-@pytest.fixture
-def api(client, session, monkeypatch):
-    """The HTTP client, with `session` making sure the tables are emptied afterwards."""
-    monkeypatch.setattr(renders, "render_mp4", pretend_to_render)
-    return client
-
-
-async def pretend_to_render(document, output, on_progress) -> None:
-    output.write_bytes(b"mp4")
-
-
-async def start(api) -> str:
-    response = await api.post("/runs", json={"exercise": "Deadlift"})
-    assert response.status_code == 201
-    return response.json()["id"]
-
-
-async def read(api, run_id: str) -> dict:
-    return (await api.get(f"/runs/{run_id}")).json()
-
-
-async def decide(api, run_id: str, **decision):
-    """Decide about the plan that waits now, or about the one whose `step_id` is given."""
-    waiting_step = (await read(api, run_id))["steps"][-1]["id"]
-    return await api.post(f"/runs/{run_id}/decision", json={"step_id": waiting_step, **decision})
-
-
-async def work(model) -> None:
-    """Do every waiting job with a new worker, as after a restart."""
-    async with open_checkpointer() as checkpointer:
-        worker = new_worker(checkpointer, model)
-        while await worker.run_next():
-            pass
-
-
-def new_worker(checkpointer, model, **options) -> Worker:
-    executor = PipelineExecutor(build_graph(checkpointer), client(model))
-    return Worker({runs.JOB_KIND: executor.handler}, **options)
-
-
-def step_names(run: dict) -> list[str]:
-    return [step["name"] for step in run["steps"]]
+from tests.fakes import ScriptedModel, StuckModel, pretend_to_render
+from tests.pipeline_runs import (
+    BAD,
+    GOOD,
+    OPTIONS,
+    SHOTS,
+    decide,
+    go,
+    new_worker,
+    read,
+    start,
+    step_names,
+    work,
+)
 
 
 async def test_a_plan_waits_for_a_person_and_continues_in_another_process(api):
@@ -327,6 +289,74 @@ async def test_a_queued_run_is_cancelled_without_a_worker(api):
     assert (await read(api, run_id))["status"] == "cancelled"
     await work(ScriptedModel())
     assert (await read(api, run_id))["steps"] == []
+
+
+async def test_a_run_pauses_after_the_step_it_was_told_to(api):
+    body = {"exercise": "deadlift", "stop_after": "write_plan"}
+    run_id = (await api.post("/runs", json=body)).json()["id"]
+    await work(ScriptedModel(OPTIONS, GOOD))
+    run = await read(api, run_id)
+    assert (run["status"], run["finished_at"]) == ("paused", None)
+    assert step_names(run) == ["suggest_stuck_points", "write_plan"]
+    assert (await api.get("/runs/board")).json()["summary"]["stopped"] == 1
+
+    # The approval lies on the way to the next stop, and still waits for a person.
+    assert (await go(api, run_id, "make_voice")).status_code == 202
+    await work(ScriptedModel())
+    await decide(api, run_id, approved=True)
+    await work(ScriptedModel())
+    run = await read(api, run_id)
+    assert (run["status"], step_names(run)[-1]) == ("paused", "make_voice")
+
+    await go(api, run_id, None)
+    await work(ScriptedModel(SHOTS))
+    run = await read(api, run_id)
+    assert (run["status"], step_names(run)[-1]) == ("succeeded", "render_video")
+    assert len(run["steps"]) == 9
+
+
+async def test_a_stop_can_be_set_while_a_step_runs(api):
+    run_id = await start(api)
+    model = StuckModel()
+    async with open_checkpointer() as checkpointer:
+        working = asyncio.create_task(new_worker(checkpointer, model).run_next())
+        await model.called.wait()
+        await go(api, run_id, "suggest_stuck_points")
+        model.answer(OPTIONS)
+        await working
+    run = await read(api, run_id)
+    assert (run["status"], len(run["steps"])) == ("paused", 1)
+
+
+async def test_a_failed_run_can_go_on_as_far_as_the_next_step(api):
+    run_id = await start(api)
+    await work(ScriptedModel(OPTIONS, ValueError("boom")))
+    assert (await read(api, run_id))["status"] == "failed"
+
+    assert (await go(api, run_id, "write_plan")).status_code == 202
+    await work(ScriptedModel(GOOD))
+    run = await read(api, run_id)
+    assert (run["status"], step_names(run)[-1]) == ("paused", "write_plan")
+
+
+async def test_a_paused_run_needs_a_new_place_to_go_to(api):
+    run_id = await start(api)
+    await go(api, run_id, "suggest_stuck_points")
+    await work(ScriptedModel(OPTIONS))
+    assert (await go(api, run_id, "suggest_stuck_points")).status_code == 409
+    assert (await go(api, run_id, "dance")).status_code == 422
+
+    # One that is cancelled and taken up again pays for nothing by itself.
+    assert (await api.post(f"/runs/{run_id}/cancel")).status_code == 202
+    assert (await read(api, run_id))["status"] == "cancelled"
+    await api.post(f"/runs/{run_id}/retry")
+    await work(ScriptedModel())
+    assert (await read(api, run_id))["status"] == "paused"
+
+
+async def test_every_step_has_a_name_and_a_place_in_the_graph(api):
+    assert list(STEPS) == list(get_args(StepName))
+    assert (await api.get("/runs/graph")).json()["steps"] == list(STEPS)
 
 
 async def test_a_step_shows_what_the_model_was_asked(api):

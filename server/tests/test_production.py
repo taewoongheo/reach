@@ -14,7 +14,7 @@ from sqlalchemy import select
 from app.assets import files
 from app.config import settings
 from app.pipeline import steps
-from app.pipeline.steps import StepContext
+from app.pipeline.state import PipelineContext
 from app.planning.template import build_plan
 from app.production import muse, narration, provider, scenes, speech, word_times
 from app.production.background import remove_background
@@ -24,79 +24,12 @@ from app.production.shots import EpisodeDraft, write_shots
 from app.production.word_times import HeardWord, ListeningError, match
 from app.tables import AssetRow, ContentRow, GenerationRow, RunRow
 from app.video import store
-from tests.fakes import ScriptedModel, client
+from tests.fakes import ScriptedModel, client, pretend_client
 from tests.planning_samples import DEADLIFT
 from tests.production_samples import EPISODE, SLOTS
 
 PLAN = build_plan("deadlift", DEADLIFT)
 VIDEOS = {"hook", "day3_motion", "day6_learning"}
-
-
-@pytest.fixture(scope="session")
-def drawings(tmp_path_factory) -> dict[str, bytes]:
-    """A white square on magenta, as a picture and as a video of four seconds."""
-    folder = tmp_path_factory.mktemp("drawings")
-    character = "drawbox=x=60:y=40:w=40:h=80:color=white:t=fill"
-    source = ["-f", "lavfi", "-i", f"color=0xFF00FF:s=160x160:r=24:d=4,{character}"]
-    ffmpeg = ["ffmpeg", "-v", "error", *source]
-    subprocess.run([*ffmpeg, "-frames:v", "1", folder / "image.png"], check=True)
-    subprocess.run([*ffmpeg, "-pix_fmt", "yuv420p", folder / "video.mp4"], check=True)
-    return {
-        "image": (folder / "image.png").read_bytes(),
-        "video": (folder / "video.mp4").read_bytes(),
-    }
-
-
-class PretendMuse:
-    """Answers like the service, and remembers the orders by the action they ask for."""
-
-    def __init__(self, drawings: dict[str, bytes]) -> None:
-        self.drawings = drawings
-        self.images: list[dict] = []
-        self.videos: list[dict] = []
-        self.refused: set[str] = set()
-        self.failed_videos: set[str] = set()
-        self.stuck = False
-
-    def answer(self, request: httpx.Request) -> httpx.Response:
-        path = request.url.path.removeprefix("/v1/")
-        if request.method == "POST":
-            order = json.loads(request.content)
-            if any(f"The {slot} pose." in order["prompt"] for slot in self.refused):
-                error = {"message": "not allowed", "code": "content_policy_violation"}
-                return httpx.Response(400, json={"error": error})
-            if path == "images/edits":
-                self.images.append(order)
-                picture = base64.b64encode(self.drawings["image"]).decode()
-                return httpx.Response(200, json={"data": [{"b64_json": picture}]})
-            self.videos.append(order)
-            return httpx.Response(200, json={"id": f"video-{len(self.videos)}", "status": "queued"})
-        if path.endswith("/content"):
-            return httpx.Response(200, content=self.drawings["video"])
-        order_id = path.split("/")[1]
-        if self.stuck:
-            return httpx.Response(200, json={"id": order_id, "status": "in_progress"})
-        if order_id in self.failed_videos:
-            error = {"message": "too busy", "retryable": True}
-            return httpx.Response(200, json={"id": order_id, "status": "failed", "error": error})
-        return httpx.Response(200, json={"id": order_id, "status": "completed"})
-
-
-def pretend_client(answer) -> httpx.AsyncClient:
-    return httpx.AsyncClient(
-        base_url="https://service.test/v1/", transport=httpx.MockTransport(answer)
-    )
-
-
-@pytest.fixture
-def service(drawings, monkeypatch, tmp_path) -> PretendMuse:
-    pretend = PretendMuse(drawings)
-    monkeypatch.setattr(muse, "open_client", lambda: pretend_client(pretend.answer))
-    for name in (*scenes.CHARACTER, *scenes.LIT_MUSCLES):
-        path = settings.character_dir / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(drawings["image"])
-    return pretend
 
 
 @pytest.fixture
@@ -230,11 +163,11 @@ async def test_an_approved_plan_becomes_an_edit_with_pictures_and_voice(
     session.add(run)
     await session.commit()
 
-    context = StepContext(run.id, None, client(ScriptedModel(EPISODE.model_dump())))
+    context = PipelineContext(run.id, client(ScriptedModel(EPISODE.model_dump())))
     state = {"plan": PLAN.model_dump()}
-    for step in (steps.make_voice, steps.write_shots, steps.make_assets, steps.assemble_video):
+    for name in ("make_voice", "write_shots", "make_assets", "assemble_video"):
         # The state is saved as JSON between two steps.
-        state |= json.loads(json.dumps(await step(state, context)))
+        state |= json.loads(json.dumps(await steps.perform(name, state, context)))
 
     video = await store.load(session, uuid.UUID(state["video_id"]))
     kinds = [layer.kind for layer in video.document.layers]

@@ -58,6 +58,15 @@ This starts PostgreSQL in Docker, applies pending migrations, and runs the API o
 
 Settings are listed in `server/app/config.py`. Override them with environment variables or a `.env` file in the repository root.
 
+## Trying the steps one at a time
+
+A whole video costs about $1, so there are two ways to look at a part of it first:
+
+- **Stop after a step.** Choose how far a new content goes, or press "여기까지만 실행" on a step of the canvas. The run pauses there, and goes on by one step or to the end.
+- **Run one step alone.** "실험" in the menu gives a step an input, taken from a content or typed as JSON, and shows its results beside each other. For pictures and clips, only the chosen scenes are made.
+
+Both are also in the API: `stop_after` in `POST /runs`, `POST /runs/{id}/go`, and `POST /experiments`.
+
 ## Checks
 
 The server tests need the database running. They use a separate database, `reach_test`.

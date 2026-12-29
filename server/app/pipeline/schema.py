@@ -7,6 +7,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from app.contents.schema import Post
+from app.pipeline.state import StepName
 from app.planning.schema import Exercise, Plan, Slot, StuckPoint, Violation
 from app.production.narration import Narration
 from app.production.shots import Shot
@@ -15,6 +16,12 @@ from app.tables import AssetKind, GenerationStatus, RenderStatus, RunStatus, Ste
 
 class NewRun(BaseModel):
     exercise: Exercise
+    # Pause after this step, before the later ones cost anything.
+    stop_after: StepName | None = None
+
+
+class Until(BaseModel):
+    step: StepName | None = Field(description="The step after which to pause. None: go to the end")
 
 
 class Decision(BaseModel):
@@ -78,12 +85,12 @@ class StepDetail(BaseModel):
 
 
 class GraphEdge(BaseModel):
-    source: str
-    target: str
+    source: StepName
+    target: StepName
 
 
 class PipelineGraph(BaseModel):
-    steps: list[str]
+    steps: list[StepName]
     edges: list[GraphEdge]
 
 
@@ -105,7 +112,10 @@ class SceneView(BaseModel):
 
 
 class RunDetail(RunSummary):
-    content_id: uuid.UUID
+    # None for an experiment, which has an `only_step` instead.
+    content_id: uuid.UUID | None
+    only_step: StepName | None
+    stop_after: StepName | None
     posts: list[Post]
     steps: list[StepView]
     stuck_points: list[StuckPoint]
@@ -123,11 +133,29 @@ class RunDetail(RunSummary):
     finished_render_id: uuid.UUID | None
 
 
+class NewExperiment(BaseModel):
+    step: StepName
+    input: dict[str, Any]
+    # The run or experiment the input was taken from. What else is known there goes along, so the
+    # result can be handed to the next step.
+    run_id: uuid.UUID | None = None
+
+
+class Experiment(RunDetail):
+    input: dict[str, Any]
+
+
+class StepFormat(BaseModel):
+    name: StepName
+    input_schema: dict[str, Any]
+
+
 class BoardSummary(BaseModel):
     """How many contents are where. Every content is counted once, by its newest run."""
 
     making: int
     waiting: int
+    # Paused, failed or cancelled. None of these goes on by itself.
     stopped: int
     ready: int
     published: int

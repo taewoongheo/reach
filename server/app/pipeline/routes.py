@@ -20,6 +20,7 @@ from app.pipeline.schema import (
     RunRecord,
     RunSummary,
     StepDetail,
+    Until,
 )
 from app.tables import ContentRow, LLMCallRow, RunRow, RunStatus, RunStepRow
 
@@ -27,18 +28,13 @@ router = APIRouter(prefix="/runs", tags=["pipeline"])
 
 # The id settles the order of runs that were started at the same moment.
 NEWEST_FIRST = (RunRow.created_at.desc(), RunRow.id.desc())
-# What `views.detail` reads from a run. Async code must load it together with the run.
-EVERYTHING = (
-    selectinload(RunRow.content).selectinload(ContentRow.posts),
-    selectinload(RunRow.steps),
-)
 
 
 @router.post("", status_code=201)
 async def create_run(body: NewRun, session: SessionDep) -> RunSummary:
     content = ContentRow(id=uuid.uuid4(), exercise=body.exercise)
     session.add(content)
-    run = await runs.start(session, content)
+    run = await runs.start(session, content, body.stop_after)
     await session.commit()
     return views.summary(await load_run(session, run.id))
 
@@ -52,7 +48,12 @@ async def list_runs(
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
 ) -> list[RunRecord]:
     """The runs, newest first. Ask again with the id of the last one to get the next page."""
-    query = select(RunRow).options(selectinload(RunRow.content)).order_by(*NEWEST_FIRST)
+    query = (
+        select(RunRow)
+        .where(RunRow.content_id.is_not(None))  # not the experiments
+        .options(selectinload(RunRow.content))
+        .order_by(*NEWEST_FIRST)
+    )
     if exercise:
         matching = RunRow.content.has(ContentRow.exercise.icontains(exercise, autoescape=True))
         query = query.where(matching)
@@ -86,7 +87,7 @@ async def read_board(session: SessionDep, limit: Annotated[int, Query(ge=1, le=1
     """Every content in production, for the canvas that shows them together. Newest first."""
     unpublished = views.newest_unpublished_runs()
     rows = await session.scalars(
-        unpublished.options(*EVERYTHING).order_by(*NEWEST_FIRST).limit(limit)
+        unpublished.options(*views.EVERYTHING).order_by(*NEWEST_FIRST).limit(limit)
     )
     return Board(
         summary=await views.count_contents(session, unpublished),
@@ -126,6 +127,15 @@ async def decide(id: uuid.UUID, decision: Decision, session: SessionDep) -> None
     await session.commit()
 
 
+@router.post("/{id}/go", status_code=202)
+async def go(id: uuid.UUID, until: Until, session: SessionDep) -> None:
+    """Set how far the run may go. One that is paused, failed or cancelled goes on."""
+    await load_run(session, id)
+    if not await runs.go_until(session, id, until.step):
+        raise HTTPException(status_code=409, detail="이미 끝난 실행이거나 방금 끝난 단계입니다")
+    await session.commit()
+
+
 @router.post("/{id}/retry", status_code=202)
 async def retry(id: uuid.UUID, session: SessionDep) -> None:
     await load_run(session, id)
@@ -143,7 +153,7 @@ async def cancel(id: uuid.UUID, session: SessionDep) -> None:
 
 
 async def load_run(session: SessionDep, id: uuid.UUID) -> RunRow:
-    run = await session.scalar(select(RunRow).where(RunRow.id == id).options(*EVERYTHING))
+    run = await session.scalar(select(RunRow).where(RunRow.id == id).options(*views.EVERYTHING))
     if run is None:
         raise HTTPException(status_code=404, detail="실행을 찾을 수 없습니다")
     return run

@@ -1,5 +1,6 @@
 import asyncio
 import os
+import subprocess
 import tempfile
 import uuid
 
@@ -23,8 +24,10 @@ from sqlalchemy.ext.asyncio import create_async_engine  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.db import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
+from app.production import muse, scenes  # noqa: E402
 from app.tables import Base, ContentRow, RunRow  # noqa: E402
-from app.video import store  # noqa: E402
+from app.video import renders, store  # noqa: E402
+from tests.fakes import PretendMuse, pretend_client, pretend_to_render  # noqa: E402
 from tests.video_samples import document  # noqa: E402
 
 
@@ -58,6 +61,13 @@ async def client(session):
 
 
 @pytest.fixture
+def api(client, session, monkeypatch):
+    """The HTTP client, with `session` making sure the tables are emptied afterwards."""
+    monkeypatch.setattr(renders, "render_mp4", pretend_to_render)
+    return client
+
+
+@pytest.fixture
 async def video(client, session) -> dict:
     """A saved video with one caption, as the API shows it."""
     content = ContentRow(id=uuid.uuid4(), exercise="deadlift")
@@ -87,3 +97,29 @@ async def started_app():
     yield
     done.set()
     await task
+
+
+@pytest.fixture(scope="session")
+def drawings(tmp_path_factory) -> dict[str, bytes]:
+    """A white square on magenta, as a picture and as a video of four seconds."""
+    folder = tmp_path_factory.mktemp("drawings")
+    character = "drawbox=x=60:y=40:w=40:h=80:color=white:t=fill"
+    source = ["-f", "lavfi", "-i", f"color=0xFF00FF:s=160x160:r=24:d=4,{character}"]
+    ffmpeg = ["ffmpeg", "-v", "error", *source]
+    subprocess.run([*ffmpeg, "-frames:v", "1", folder / "image.png"], check=True)
+    subprocess.run([*ffmpeg, "-pix_fmt", "yuv420p", folder / "video.mp4"], check=True)
+    return {
+        "image": (folder / "image.png").read_bytes(),
+        "video": (folder / "video.mp4").read_bytes(),
+    }
+
+
+@pytest.fixture
+def service(drawings, monkeypatch, tmp_path) -> PretendMuse:
+    pretend = PretendMuse(drawings)
+    monkeypatch.setattr(muse, "open_client", lambda: pretend_client(pretend.answer))
+    for name in (*scenes.CHARACTER, *scenes.LIT_MUSCLES):
+        path = settings.character_dir / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(drawings["image"])
+    return pretend
