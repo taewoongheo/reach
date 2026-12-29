@@ -1,6 +1,6 @@
 import type { Schemas } from "@/lib/api-client";
 
-import type { RunStatus } from "./queries";
+import type { RunStatus, StepStatus } from "./queries";
 
 type Scene = Schemas["Scene"];
 
@@ -12,6 +12,26 @@ export const RUN_STATUS_LABELS: Record<RunStatus, string> = {
   failed: "실패",
   cancelled: "취소됨",
 };
+
+export const STEP_STATUS_LABELS: Record<StepStatus, string> = {
+  running: "진행 중",
+  waiting: "승인 필요",
+  succeeded: "완료",
+  failed: "실패",
+  cancelled: "취소됨",
+};
+
+const STEP_LABELS: Record<string, string> = {
+  suggest_stuck_points: "막힘 후보",
+  write_plan: "대본과 장면",
+  check_rules: "규칙 검사",
+  approve_plan: "사람 승인",
+};
+
+/** A step that is new on the server still shows up, under its own name. */
+export function stepLabel(name: string) {
+  return STEP_LABELS[name] ?? name;
+}
 
 export const SLOT_LABELS: Record<Scene["slot"], string> = {
   hook: "훅",

@@ -22,6 +22,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/runs/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Graph
+         * @description The steps in order, taken from the graph the worker runs so the picture is never stale.
+         */
+        get: operations["read_graph_runs_graph_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/runs/{id}": {
         parameters: {
             query?: never;
@@ -31,6 +51,23 @@ export interface paths {
         };
         /** Read Run */
         get: operations["read_run_runs__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runs/{id}/steps/{step_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Step */
+        get: operations["read_step_runs__id__steps__step_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -175,6 +212,13 @@ export interface components {
             /** Height */
             height: number;
         };
+        /** GraphEdge */
+        GraphEdge: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -225,6 +269,36 @@ export interface components {
             /** Fit */
             fit?: ("cover" | "contain") | null;
         };
+        /** LLMCallView */
+        LLMCallView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Model */
+            model: string;
+            /** System */
+            system: string;
+            /** Prompt */
+            prompt: string;
+            /** Output */
+            output: {
+                [key: string]: unknown;
+            } | null;
+            /** Error */
+            error: string | null;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Cached Tokens */
+            cached_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Duration Ms */
+            duration_ms: number;
+        };
         /** ModelUse */
         ModelUse: {
             /**
@@ -252,6 +326,13 @@ export interface components {
         NewRun: {
             /** Exercise */
             exercise: string;
+        };
+        /** PipelineGraph */
+        PipelineGraph: {
+            /** Steps */
+            steps: string[];
+            /** Edges */
+            edges: components["schemas"]["GraphEdge"][];
         };
         /** Plan */
         Plan: {
@@ -475,6 +556,20 @@ export interface components {
             /** Slides */
             slides: components["schemas"]["Slide"][];
         };
+        /** StepDetail */
+        StepDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Output */
+            output: {
+                [key: string]: unknown;
+            } | null;
+            /** Llm Calls */
+            llm_calls: components["schemas"]["LLMCallView"][];
+        };
         /** StepView */
         StepView: {
             /**
@@ -680,6 +775,26 @@ export interface operations {
             };
         };
     };
+    read_graph_runs_graph_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PipelineGraph"];
+                };
+            };
+        };
+    };
     read_run_runs__id__get: {
         parameters: {
             query?: never;
@@ -698,6 +813,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_step_runs__id__steps__step_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepDetail"];
                 };
             };
             /** @description Validation Error */

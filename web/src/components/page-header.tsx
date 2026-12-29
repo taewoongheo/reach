@@ -18,7 +18,9 @@ export function PageHeader({
           <p className="text-muted-foreground mt-1 text-sm">{description}</p>
         )}
       </div>
-      {children && <div className="flex shrink-0 gap-2">{children}</div>}
+      {children && (
+        <div className="flex shrink-0 items-center gap-3">{children}</div>
+      )}
     </header>
   );
 }

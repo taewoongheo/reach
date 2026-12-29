@@ -1,17 +1,22 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import { useState } from "react";
 
 import { PageHeader } from "@/components/page-header";
 
+import { PipelineGraph } from "./pipeline-graph";
 import { PlanReview } from "./plan-review";
 import { PlanTable } from "./plan-table";
 import { useRun, type RunDetail } from "./queries";
+import { RunControls } from "./run-controls";
 import { RunStatusBadge } from "./run-status-badge";
+import { StepPanel } from "./step-panel";
 
 export function RunView() {
   const { id } = useParams<{ id: string }>();
   const { data: run, error } = useRun(id);
+  const [openStep, setOpenStep] = useState<string | null>(null);
 
   if (error) return <p role="alert">불러오지 못했습니다: {error.message}</p>;
   if (!run)
@@ -21,8 +26,10 @@ export function RunView() {
     <>
       <PageHeader title={`What happens after 10 ${run.exercise} days?`}>
         <RunStatusBadge status={run.status} />
+        <RunControls run={run} />
       </PageHeader>
       <div className="space-y-6">
+        <PipelineGraph steps={run.steps} onOpen={setOpenStep} />
         {run.error && <ErrorMessage message={run.error} />}
         {run.status === "waiting" && run.chosen !== null && (
           // A new plan resets the form, which the key does by making a new one.
@@ -37,6 +44,7 @@ export function RunView() {
           <PlanSection plan={run.plan} violations={run.violations} />
         )}
       </div>
+      <StepPanel run={run} name={openStep} onClose={() => setOpenStep(null)} />
     </>
   );
 }

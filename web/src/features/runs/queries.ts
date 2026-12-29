@@ -11,6 +11,7 @@ export type RunSummary = Schemas["RunSummary"];
 export type RunDetail = Schemas["RunDetail"];
 export type RunStatus = RunSummary["status"];
 export type StepView = Schemas["StepView"];
+export type StepStatus = StepView["status"];
 export type Decision = Schemas["Decision"];
 
 const POLL_MS = 1000;
@@ -38,6 +39,27 @@ export function useRun(id: string) {
   });
 }
 
+export function usePipelineGraph() {
+  return useQuery({
+    queryKey: ["pipeline-graph"],
+    queryFn: () => unwrap(api.GET("/runs/graph")),
+    staleTime: Infinity,
+  });
+}
+
+export function useStepDetail(runId: string, step: StepView) {
+  return useQuery({
+    // The status is part of the key, so the detail is read again when the step finishes.
+    queryKey: ["step", step.id, step.status],
+    queryFn: () =>
+      unwrap(
+        api.GET("/runs/{id}/steps/{step_id}", {
+          params: { path: { id: runId, step_id: step.id } },
+        }),
+      ),
+  });
+}
+
 export function useCreateRun() {
   return useRunMutation((exercise: string) =>
     unwrap(api.POST("/runs", { body: { exercise } })),
@@ -52,6 +74,18 @@ export function useDecide(id: string) {
         body: decision,
       }),
     ),
+  );
+}
+
+export function useRetryRun(id: string) {
+  return useRunMutation(() =>
+    unwrap(api.POST("/runs/{id}/retry", { params: { path: { id } } })),
+  );
+}
+
+export function useCancelRun(id: string) {
+  return useRunMutation(() =>
+    unwrap(api.POST("/runs/{id}/cancel", { params: { path: { id } } })),
   );
 }
 
