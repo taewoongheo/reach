@@ -39,6 +39,10 @@ reviews:
       instructions: >-
         Prompts and code-checked rules for one video format. The rules must accept the reference
         episode in tests/planning_samples.py.
+    - path: "server/app/video/**"
+      instructions: >-
+        The edited video as JSON, saved with optimistic locking and an undo history, and rendered
+        by a Node program. Check for lost edits, and for renders or processes left behind.
     - path: "server/app/slideshow/**"
       instructions: >-
         The slide document schema is specified in docs/slide-document.md. Flag changes that

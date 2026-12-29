@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 
 import { PageHeader } from "@/components/page-header";
+import { VideoResult } from "@/features/video/video-result";
 
 import { PipelineGraph } from "./pipeline-graph";
 import { PlanReview } from "./plan-review";
@@ -40,6 +41,7 @@ export function RunView() {
             chosen={run.chosen}
           />
         )}
+        {run.video_id && <VideoResult videoId={run.video_id} />}
         {run.plan && (
           <PlanSection plan={run.plan} violations={run.violations} />
         )}

@@ -21,6 +21,10 @@ class PipelineState(TypedDict, total=False):
     writes: int
     feedback: str | None
     approved: bool
+    # The file of each scene, or None while there is only a placeholder.
+    assets: dict[str, str | None]
+    video_id: str
+    render_id: str
 
 
 @dataclass(frozen=True)

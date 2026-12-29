@@ -10,6 +10,8 @@ from app.pipeline.checkpoints import open_checkpointer
 from app.pipeline.executor import PipelineExecutor
 from app.pipeline.graph import MAX_WRITES, build_graph
 from app.tables import JobRow
+from app.video import renders
+from app.video.renderer import RenderError
 from tests.fakes import ScriptedModel, StuckModel, client
 from tests.planning_samples import DEADLIFT, STUCK_POINTS
 
@@ -19,9 +21,14 @@ BAD = DEADLIFT.model_copy(update={"muscles": ["glutes"]}).model_dump()
 
 
 @pytest.fixture
-def api(client, session):
+def api(client, session, monkeypatch):
     """The HTTP client, with `session` making sure the tables are emptied afterwards."""
+    monkeypatch.setattr(renders, "render_mp4", pretend_to_render)
     return client
+
+
+async def pretend_to_render(document, output, on_progress) -> None:
+    output.write_bytes(b"mp4")
 
 
 async def start(api) -> str:
@@ -67,8 +74,50 @@ async def test_a_plan_waits_for_a_person_and_continues_in_another_process(api):
     await work(ScriptedModel())
     run = await read(api, run_id)
     assert run["status"] == "succeeded"
-    assert step_names(run) == ["suggest_stuck_points", "write_plan", "check_rules", "approve_plan"]
+    assert step_names(run) == [
+        "suggest_stuck_points",
+        "write_plan",
+        "check_rules",
+        "approve_plan",
+        "make_assets",
+        "assemble_video",
+        "render_video",
+    ]
     assert {step["status"] for step in run["steps"]} == {"succeeded"}
+
+
+async def test_an_approved_plan_becomes_a_video_file(api):
+    run_id = await start(api)
+    await work(ScriptedModel(OPTIONS, GOOD))
+    await api.post(f"/runs/{run_id}/decision", json={"approved": True})
+    await work(ScriptedModel())
+
+    video_id = (await read(api, run_id))["video_id"]
+    [render] = (await api.get(f"/videos/{video_id}/renders")).json()
+    assert (render["status"], render["version"], render["progress"]) == ("succeeded", 1, 1)
+    file = await api.get(f"/renders/{render['id']}/file", headers={"range": "bytes=1-2"})
+    assert (file.status_code, file.content) == (206, b"p4")
+
+
+async def test_rendering_again_after_a_failure_keeps_the_same_video(api, monkeypatch):
+    async def fail(*args) -> None:
+        raise RenderError("no browser")
+
+    run_id = await start(api)
+    await work(ScriptedModel(OPTIONS, GOOD))
+    await api.post(f"/runs/{run_id}/decision", json={"approved": True})
+    monkeypatch.setattr(renders, "render_mp4", fail)
+    await work(ScriptedModel())
+    run = await read(api, run_id)
+    assert (run["status"], run["error"]) == ("failed", "no browser")
+
+    monkeypatch.setattr(renders, "render_mp4", pretend_to_render)
+    await api.post(f"/runs/{run_id}/retry")
+    await work(ScriptedModel())
+    again = await read(api, run_id)
+    assert (again["status"], again["video_id"]) == ("succeeded", run["video_id"])
+    results = (await api.get(f"/videos/{run['video_id']}/renders")).json()
+    assert [render["status"] for render in results] == ["succeeded", "failed"]
 
 
 async def test_a_broken_rule_goes_back_to_the_model(api):

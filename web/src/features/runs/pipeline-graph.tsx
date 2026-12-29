@@ -21,15 +21,14 @@ import {
 } from "lucide-react";
 
 import type { Schemas } from "@/lib/api-client";
-import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 import { STEP_STATUS_LABELS, stepLabel } from "./labels";
 import { usePipelineGraph, type StepStatus, type StepView } from "./queries";
 import { StepDuration } from "./step-duration";
 
-const NODE_WIDTH = 168;
-const NODE_GAP = 56;
+const NODE_WIDTH = 140;
+const NODE_GAP = 32;
 
 type StepNode = Node<{ name: string; executions: StepView[] }, "step">;
 
@@ -43,7 +42,7 @@ export function PipelineGraph({
 }) {
   const { data: graph } = usePipelineGraph();
   return (
-    <div className="h-48 rounded-xl border">
+    <div className="h-36 rounded-xl border">
       {graph && (
         <ReactFlow
           nodes={placeNodes(graph.steps, steps)}
@@ -51,7 +50,8 @@ export function PipelineGraph({
           nodeTypes={{ step: StepCard }}
           onNodeClick={(_, node) => onOpen(node.id)}
           fitView
-          fitViewOptions={{ padding: 0.08, maxZoom: 1 }}
+          fitViewOptions={{ padding: "16px", maxZoom: 1 }}
+          minZoom={0.1}
           // A picture of the progress, not an editor.
           nodesDraggable={false}
           nodesConnectable={false}
@@ -111,14 +111,14 @@ function StepCard({ data: { name, executions } }: NodeProps<StepNode>) {
     <div
       style={{ width: NODE_WIDTH }}
       className={cn(
-        "bg-background cursor-pointer rounded-lg border px-3 py-2.5 text-left shadow-xs",
+        "bg-background cursor-pointer rounded-lg border px-2.5 py-2 text-left shadow-xs",
         latest?.status === "running" && "border-blue-400",
         latest?.status === "waiting" && "border-amber-400",
         latest?.status === "failed" && "border-red-400",
         !latest && "text-muted-foreground",
       )}
     >
-      <div className="flex items-center gap-2 text-sm font-medium">
+      <div className="flex items-center gap-1.5 text-sm font-medium">
         <Icon
           className={cn(
             "size-4",
@@ -130,15 +130,12 @@ function StepCard({ data: { name, executions } }: NodeProps<StepNode>) {
         {stepLabel(name)}
         {executions.length > 1 && (
           <span className="text-muted-foreground ml-auto text-xs font-normal">
-            {executions.length}번째
+            ×{executions.length}
           </span>
         )}
       </div>
       <p className="text-muted-foreground mt-1 h-4 text-xs tabular-nums">
         {latest && <StepDuration step={latest} />}
-        {latest &&
-          latest.model_use.output_tokens > 0 &&
-          ` · ${formatNumber(latest.model_use.output_tokens)} 토큰`}
       </p>
       <Connector type="target" id="forward" position={Position.Left} />
       <Connector type="source" id="forward" position={Position.Right} />

@@ -1,0 +1,111 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import { formatDateTime } from "@/lib/format";
+
+import {
+  isRendering,
+  renderFileUrl,
+  useCreateRender,
+  useRenders,
+  useVideo,
+  type RenderView,
+} from "./queries";
+
+/** The newest finished mp4 of a video, and whether it is still up to date. */
+export function VideoResult({ videoId }: { videoId: string }) {
+  const { data: video } = useVideo(videoId);
+  const { data: renders } = useRenders(videoId);
+  const createRender = useCreateRender(videoId);
+  if (!video || !renders) return null;
+
+  const [latest] = renders;
+  const finished = renders.find(({ status }) => status === "succeeded");
+  const outdated = latest?.version !== video.version;
+
+  return (
+    <section
+      aria-labelledby="video-title"
+      className="flex gap-6 rounded-xl border p-5"
+    >
+      {finished && (
+        <video
+          key={finished.id}
+          src={renderFileUrl(finished)}
+          controls
+          playsInline
+          className="bg-muted aspect-9/16 w-56 shrink-0 rounded-lg"
+        />
+      )}
+      <div className="flex-1 space-y-3 text-sm">
+        <h2 id="video-title" className="text-base font-semibold">
+          영상
+        </h2>
+        {latest && <RenderState render={latest} />}
+        {outdated && !isRendering(latest) && (
+          <p className="text-amber-700">
+            마지막으로 만든 뒤에 편집본이 바뀌었습니다.
+          </p>
+        )}
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={isRendering(latest) || createRender.isPending}
+            onClick={() => createRender.mutate()}
+          >
+            다시 만들기
+          </Button>
+          {finished && (
+            <Button
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              render={<a href={renderFileUrl(finished)} download />}
+            >
+              내려받기
+            </Button>
+          )}
+        </div>
+        {createRender.error && (
+          <p role="alert" className="text-destructive">
+            {createRender.error.message}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function RenderState({ render }: { render: RenderView }) {
+  if (isRendering(render)) {
+    const percent = Math.round(render.progress * 100);
+    return (
+      <div className="max-w-xs">
+        <p className="mb-1.5 tabular-nums">만드는 중 {percent}%</p>
+        <div
+          role="progressbar"
+          aria-label="만드는 중"
+          aria-valuenow={percent}
+          className="bg-muted h-1.5 overflow-hidden rounded-full"
+        >
+          <div
+            className="bg-foreground h-full transition-[width]"
+            style={{ width: `${percent}%` }}
+          />
+        </div>
+      </div>
+    );
+  }
+  if (render.status === "failed")
+    return (
+      <p role="alert" className="whitespace-pre-wrap text-red-700">
+        {render.error}
+      </p>
+    );
+  return (
+    <p className="text-muted-foreground">
+      편집본 {render.version}판 · {formatDateTime(render.created_at)}
+    </p>
+  );
+}

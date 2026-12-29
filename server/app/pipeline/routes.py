@@ -91,6 +91,7 @@ class RunDetail(RunSummary):
     chosen: int | None
     plan: Plan | None
     violations: list[Violation]
+    video_id: uuid.UUID | None
 
 
 @router.post("", status_code=201)
@@ -151,6 +152,7 @@ async def read_run(id: uuid.UUID, session: SessionDep) -> RunDetail:
         chosen=results.get("chosen"),
         plan=results.get("plan"),
         violations=results.get("violations", []),
+        video_id=results.get("video_id"),
     )
 
 
