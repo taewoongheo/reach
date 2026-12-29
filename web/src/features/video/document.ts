@@ -17,6 +17,10 @@ type WithId<L> = L extends unknown ? L & { id: string } : never;
 /** The name the renderer asks for. The editor's preview doesn't need it. */
 export const COMPOSITION_ID = "video";
 
+export function splitWords(text: string) {
+  return text.split(/\s+/).filter(Boolean);
+}
+
 export function layerEnd(layer: Layer) {
   return layer.start + layer.duration;
 }

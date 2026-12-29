@@ -1,16 +1,20 @@
 import {
   layerEnd,
+  splitWords,
   type Layer,
   type LayerOf,
   type VideoDocument,
 } from "@/features/video/document";
 import type { Schemas } from "@/lib/api-client";
 
+import { areCopies, sharedChanges } from "./elements";
+
 // Every function here returns a new value and changes nothing it was given.
 
 // The same limits as in server/app/video/document.py
 const MAX_FRAMES = 108_000;
 export const MAX_LAYERS = 200;
+const COPY_OFFSET = 40;
 
 export function isFull(document: VideoDocument) {
   return document.layers.length >= MAX_LAYERS;
@@ -22,13 +26,22 @@ export function addLayer(document: VideoDocument, layer: Layer): VideoDocument {
   return { ...document, layers: [...document.layers, layer] };
 }
 
+/** Change a layer. What is new in its look also goes to the other copies of its element. */
 export function replaceLayer(
   document: VideoDocument,
   layer: Layer,
 ): VideoDocument {
+  const before = document.layers.find(({ id }) => id === layer.id);
+  if (!before) return document;
+  const shared = sharedChanges(before, layer);
   return {
     ...document,
-    layers: document.layers.map((old) => (old.id === layer.id ? layer : old)),
+    layers: document.layers.map((other) => {
+      if (other.id === layer.id) return layer;
+      return areCopies(layer, other)
+        ? ({ ...other, ...shared } as Layer)
+        : other;
+    }),
   };
 }
 
@@ -54,8 +67,43 @@ export function reorderLayer(
   return { ...document, layers };
 }
 
-export function copyLayer(layer: Layer): Layer {
-  return { ...layer, id: crypto.randomUUID() };
+/**
+ * Add a copy in front of everything. Linked, the two become one element, so that a new look of one
+ * is also the look of the other.
+ */
+export function addCopy(
+  document: VideoDocument,
+  layer: Layer,
+  copy: { id: string; start: number; linked: boolean },
+): VideoDocument {
+  if (isFull(document)) return document;
+  const element_id = copy.linked
+    ? (layer.element_id ?? crypto.randomUUID())
+    : null;
+  const added = {
+    ...moveInTime(layer, copy.start - layer.start),
+    id: copy.id,
+    element_id,
+    // A little to the side, or nobody could see that there are two.
+    x: layer.x + COPY_OFFSET,
+    y: layer.y + COPY_OFFSET,
+  };
+  const layers = copy.linked
+    ? document.layers.map((other) =>
+        other.id === layer.id ? { ...other, element_id } : other,
+      )
+    : document.layers;
+  return { ...document, layers: [...layers, added] };
+}
+
+/** Take a layer out of its element. The other copies no longer change with it. */
+export function unlink(document: VideoDocument, id: string): VideoDocument {
+  return {
+    ...document,
+    layers: document.layers.map((layer) =>
+      layer.id === id ? { ...layer, element_id: null } : layer,
+    ),
+  };
 }
 
 /** Both halves need at least one frame. */
@@ -110,7 +158,24 @@ export function trimStart(layer: Layer, frames: number): Layer {
     duration: layer.duration - moved,
   };
   if (playsOnce(trimmed)) trimmed.trim_start += moved;
+  // Each word still appears when it is said. The ones that were cut off are over at once.
+  if (trimmed.kind === "text")
+    trimmed.word_starts = trimmed.word_starts.map((at) =>
+      Math.max(0, at - moved),
+    );
   return trimmed;
+}
+
+/** Show a text word by word, each for the same time, or all of it at once. */
+export function setWordByWord(
+  layer: LayerOf<"text">,
+  wordByWord: boolean,
+): Layer {
+  const words = splitWords(layer.text);
+  const word_starts = wordByWord
+    ? words.map((_, i) => Math.floor((i * layer.duration) / words.length))
+    : [];
+  return { ...layer, word_starts };
 }
 
 /** Move the end of a layer. A file that doesn't loop can't get longer than it is. */
@@ -154,6 +219,7 @@ export function newTextLayer(document: VideoDocument, start: number): Layer {
     padding_x: 16,
     padding_y: 8,
     fade_in: 0,
+    word_starts: [],
   };
 }
 

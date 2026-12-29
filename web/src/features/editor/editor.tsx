@@ -1,6 +1,5 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
@@ -10,7 +9,7 @@ import { useRun } from "@/features/runs/queries";
 import { useVideoToEdit } from "@/features/video/queries";
 
 import { AddLayerBar } from "./add-layer-bar";
-import { AssistantPanel } from "./assistant-panel";
+import { AssistantChat } from "./assistant-chat";
 import { Canvas } from "./canvas";
 import { EditorProvider, useEditor } from "./editor-context";
 import { EditorHeader } from "./editor-header";
@@ -40,9 +39,11 @@ export function Editor() {
 }
 
 function Workspace() {
-  const { saved, replacing } = useEditor();
+  const { saved, replacing, chat } = useEditor();
   const { data: run } = useRun(saved.run_id);
   const [showGuides, setShowGuides] = useState(true);
+  // Up here, so the conversation is still there when the chat is opened again.
+  const assistant = useAssistant();
   useShortcuts();
 
   return (
@@ -66,51 +67,21 @@ function Workspace() {
             />
             <Timeline />
           </div>
+          <aside
+            aria-label="요소"
+            className="flex w-72 shrink-0 flex-col border-l"
+          >
+            <AddLayerBar />
+            <LayerList />
+            <p className="text-muted-foreground border-t p-3 text-xs">
+              요소를 우클릭하면 AI에게 편집을 맡길 수 있습니다.
+            </p>
+          </aside>
         </main>
-        <SidePanel />
       </div>
+      {/* Outside of `main`, because it has to work while everything else waits for it. */}
+      {chat.place && <AssistantChat place={chat.place} assistant={assistant} />}
     </div>
-  );
-}
-
-function SidePanel() {
-  const { replacing } = useEditor();
-  const [tab, setTab] = useState<"layers" | "assistant">("layers");
-  // Up here, so the conversation is still there after a look at the layers.
-  const assistant = useAssistant();
-
-  return (
-    <aside
-      aria-label="요소와 AI"
-      className="flex w-72 shrink-0 flex-col border-l"
-    >
-      <div className="grid grid-cols-2 gap-1 border-b p-2">
-        <Button
-          variant={tab === "layers" ? "secondary" : "ghost"}
-          size="sm"
-          aria-pressed={tab === "layers"}
-          onClick={() => setTab("layers")}
-        >
-          요소
-        </Button>
-        <Button
-          variant={tab === "assistant" ? "secondary" : "ghost"}
-          size="sm"
-          aria-pressed={tab === "assistant"}
-          onClick={() => setTab("assistant")}
-        >
-          <Sparkles /> AI 편집
-        </Button>
-      </div>
-      {tab === "layers" ? (
-        <div inert={replacing} className="flex min-h-0 flex-1 flex-col">
-          <AddLayerBar />
-          <LayerList />
-        </div>
-      ) : (
-        <AssistantPanel assistant={assistant} />
-      )}
-    </aside>
   );
 }
 

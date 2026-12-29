@@ -12,7 +12,12 @@ import {
   useCurrentFrame,
 } from "remotion";
 
-import type { Layer, LayerOf, VideoDocument } from "./document";
+import {
+  splitWords,
+  type Layer,
+  type LayerOf,
+  type VideoDocument,
+} from "./document";
 import { ensureFont } from "./fonts";
 
 export type VideoCompositionProps = {
@@ -172,9 +177,19 @@ function TextView({ layer }: { layer: LayerOf<"text"> }) {
         overflowWrap: "break-word",
       }}
     >
-      {layer.text}
+      {textAt(layer, frame)}
     </div>
   );
+}
+
+/** The word that is said at this frame, or all of the text when it isn't shown word by word. */
+function textAt({ text, word_starts: starts }: LayerOf<"text">, frame: number) {
+  if (starts.length === 0) return text;
+  const words = splitWords(text);
+  const index = starts.findLastIndex((start) => start <= frame);
+  // The last start is for all words that are left, in case someone made the text longer.
+  if (index === starts.length - 1) return words.slice(index).join(" ");
+  return words[index];
 }
 
 function ShapeView({ layer }: { layer: LayerOf<"shape"> }) {

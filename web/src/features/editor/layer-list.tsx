@@ -14,14 +14,16 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { cn } from "cn";
+import { Link2 } from "lucide-react";
 import { useId } from "react";
 
 import type { Layer } from "@/features/video/document";
 
 import { useEditor } from "./editor-context";
 import { reorderLayer } from "./edits";
+import { copiesOf } from "./elements";
 
-const KIND_LABELS: Record<Layer["kind"], string> = {
+export const KIND_LABELS: Record<Layer["kind"], string> = {
   text: "텍스트",
   image: "이미지",
   video: "영상",
@@ -70,7 +72,7 @@ export function LayerList() {
 }
 
 function LayerItem({ layer }: { layer: Layer }) {
-  const { selected, select } = useEditor();
+  const { document, selected, select, chat } = useEditor();
   const {
     setNodeRef,
     transform,
@@ -94,16 +96,27 @@ function LayerItem({ layer }: { layer: Layer }) {
         {...listeners}
         aria-pressed={layer.id === selected?.id}
         onClick={() => select(layer.id)}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          chat.open({ x: event.clientX, y: event.clientY }, layer.id);
+        }}
         className={cn(
           "flex w-full touch-none items-center gap-2 rounded-md border px-2.5 py-1.5 text-left text-xs",
           layer.id === selected?.id
             ? "border-foreground bg-muted"
             : "bg-background hover:bg-muted/50",
+          chat.place && chat.targets.includes(layer.id) && "border-orange-500",
         )}
       >
         <span className="min-w-0 flex-1 truncate font-medium">
           {layer.name}
         </span>
+        {copiesOf(document, layer).length > 0 && (
+          <Link2
+            className="text-muted-foreground size-3.5 shrink-0"
+            aria-label="함께 바뀌는 요소"
+          />
+        )}
         <span className="text-muted-foreground shrink-0">
           {KIND_LABELS[layer.kind]}
         </span>

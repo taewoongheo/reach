@@ -6,6 +6,7 @@ export function followPointer(
   onMove: (dx: number, dy: number, event: PointerEvent) => void,
   onEnd?: () => void,
 ) {
+  if (down.button !== 0) return; // the right button opens the chat
   down.preventDefault();
   down.stopPropagation();
   const target: HTMLElement = down.currentTarget;

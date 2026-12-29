@@ -23,7 +23,7 @@ const MAX_HISTORY = 20; // The same limit as in server/app/assistant/service.py
 
 /** A conversation with the assistant about the open video. It lasts as long as the page. */
 export function useAssistant() {
-  const { session, selected, currentFrame } = useEditor();
+  const { session, chat, currentFrame } = useEditor();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [running, setRunning] = useState<AbortController | null>(null);
   // Unlike `running`, this is already set when the user presses Enter twice quickly.
@@ -63,7 +63,7 @@ export function useAssistant() {
             .slice(-MAX_HISTORY)
             .map(({ role, text }) => ({ role, text })),
           frame: currentFrame(),
-          selected_layer_id: selected?.id ?? null,
+          layer_ids: chat.targets,
         },
         parseAs: "stream",
         signal,

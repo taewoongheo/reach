@@ -3,19 +3,13 @@ import { useEffect, useEffectEvent, useRef } from "react";
 import type { Layer } from "@/features/video/document";
 
 import { useEditor } from "./editor-context";
-import { addLayer, copyLayer, isFull, removeLayer } from "./edits";
+import { removeLayer } from "./edits";
+import { useCopyLayer } from "./use-copy-layer";
 
 export function useShortcuts() {
-  const { document, session, selected, select, player, replacing } =
-    useEditor();
+  const { selected, player, replacing, session, currentFrame } = useEditor();
+  const copyLayer = useCopyLayer();
   const clipboard = useRef<Layer | null>(null);
-
-  function paste(layer: Layer) {
-    if (isFull(document)) return;
-    const copy = copyLayer(layer);
-    session.edit((document) => addLayer(document, copy));
-    select(copy.id);
-  }
 
   /** What a key does here, or null when it is not ours. */
   function actionFor(event: KeyboardEvent): (() => void) | null {
@@ -25,12 +19,16 @@ export function useShortcuts() {
         case "z":
           return () => void (event.shiftKey ? session.redo() : session.undo());
         case "d":
-          return selected ? () => paste(selected) : null;
+          return selected
+            ? () => copyLayer(selected, { linked: !event.shiftKey })
+            : null;
         case "c":
           return selected ? () => void (clipboard.current = selected) : null;
         case "v": {
           const copied = clipboard.current;
-          return copied ? () => paste(copied) : null;
+          return copied
+            ? () => copyLayer(copied, { linked: true, start: currentFrame() })
+            : null;
         }
       }
       return null;

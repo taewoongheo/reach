@@ -5,10 +5,13 @@ import { documentDuration, type Layer } from "@/features/video/document";
 
 import { useEditor, usePlayerFrame } from "./editor-context";
 import { moveInTime, trimEnd, trimStart } from "./edits";
+import { areCopies } from "./elements";
 import { followPointer } from "./follow-pointer";
 
 const PIXELS_PER_SECOND = 70;
 const NAMES_WIDTH = 150;
+// The first frame starts a little to the right, so the handle of the playhead isn't cut there.
+const LANE_START = NAMES_WIDTH + 8;
 
 const COLORS: Record<Layer["kind"], string> = {
   video: "bg-sky-700",
@@ -17,6 +20,9 @@ const COLORS: Record<Layer["kind"], string> = {
   image: "bg-amber-700",
   shape: "bg-slate-600",
 };
+
+/** Marks the layers that the chat with the assistant is about. */
+const TARGET_RING = "ring-2 ring-orange-500 opacity-100";
 
 /** When each layer is on screen. Drag a bar to move it, or its ends to trim it. */
 export function Timeline() {
@@ -29,7 +35,7 @@ export function Timeline() {
       aria-label="타임라인"
       className="h-52 shrink-0 overflow-auto border-t"
     >
-      <div className="relative" style={{ width: NAMES_WIDTH + width }}>
+      <div className="relative" style={{ width: LANE_START + width }}>
         <div className="bg-background sticky top-0 z-30 flex h-7 border-b">
           <span
             className="bg-background sticky left-0 z-10 shrink-0 border-r px-3 py-1.5 text-xs tabular-nums"
@@ -89,7 +95,7 @@ function Scrubber({ width, children }: { width: number; children: ReactNode }) {
       aria-valuenow={frame}
       aria-valuetext={`${(frame / document.fps).toFixed(1)}초`}
       className="relative cursor-pointer touch-none"
-      style={{ width }}
+      style={{ width, marginLeft: LANE_START - NAMES_WIDTH }}
       onPointerDown={startScrub}
       onKeyDown={(event) => {
         if (event.key === "ArrowLeft") seek(frame - 1);
@@ -97,7 +103,22 @@ function Scrubber({ width, children }: { width: number; children: ReactNode }) {
       }}
     >
       {children}
+      <PlayheadHandle left={frame * pixelsPerFrame} />
     </div>
+  );
+}
+
+/** The triangle on top of the playhead. It is part of the scrubber, so it can be dragged. */
+function PlayheadHandle({ left }: { left: number }) {
+  return (
+    <svg
+      viewBox="0 0 14 12"
+      aria-hidden
+      className="absolute bottom-0 h-3 w-3.5 -translate-x-1/2 fill-red-500"
+      style={{ left }}
+    >
+      <path d="M1.5 0h11a1.5 1.5 0 0 1 1.2 2.4L8 11.2a1.3 1.3 0 0 1-2 0L.3 2.4A1.5 1.5 0 0 1 1.5 0Z" />
+    </svg>
   );
 }
 
@@ -107,9 +128,9 @@ function Playhead() {
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-y-0 z-20 w-px bg-red-500"
+      className="pointer-events-none absolute inset-y-0 z-20 -ml-px w-0.5 bg-red-500"
       style={{
-        left: NAMES_WIDTH,
+        left: LANE_START,
         transform: `translateX(${(frame / document.fps) * PIXELS_PER_SECOND}px)`,
       }}
     />
@@ -117,9 +138,10 @@ function Playhead() {
 }
 
 function TimelineRow({ layer }: { layer: Layer }) {
-  const { document, selected, select, updateLayer } = useEditor();
+  const { document, selected, select, updateLayer, chat } = useEditor();
   const pixelsPerFrame = PIXELS_PER_SECOND / document.fps;
   const isSelected = layer.id === selected?.id;
+  const changesWithSelected = selected && areCopies(selected, layer);
 
   function startDrag(
     down: ReactPointerEvent<HTMLElement>,
@@ -133,7 +155,13 @@ function TimelineRow({ layer }: { layer: Layer }) {
   }
 
   return (
-    <div className="relative flex h-7 border-b">
+    <div
+      className="relative flex h-7 border-b"
+      onContextMenu={(event) => {
+        event.preventDefault();
+        chat.open({ x: event.clientX, y: event.clientY }, layer.id);
+      }}
+    >
       <button
         type="button"
         onClick={() => select(layer.id)}
@@ -151,10 +179,15 @@ function TimelineRow({ layer }: { layer: Layer }) {
         className={cn(
           "absolute inset-y-1 flex cursor-grab touch-none justify-between overflow-hidden rounded",
           COLORS[layer.kind],
-          isSelected ? "ring-foreground ring-2" : "opacity-70",
+          isSelected
+            ? "ring-foreground ring-2"
+            : changesWithSelected
+              ? "ring-foreground/60 ring-1"
+              : "opacity-70",
+          chat.place && chat.targets.includes(layer.id) && TARGET_RING,
         )}
         style={{
-          left: NAMES_WIDTH + layer.start * pixelsPerFrame,
+          left: LANE_START + layer.start * pixelsPerFrame,
           width: Math.max(8, layer.duration * pixelsPerFrame),
         }}
       >

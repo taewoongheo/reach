@@ -12,7 +12,7 @@ const MARGIN = 24;
 
 /** The video as it will look, with handles to move and resize what is on screen. */
 export function Canvas({ showGuides }: { showGuides: boolean }) {
-  const { document, player, select } = useEditor();
+  const { document, player, select, chat } = useEditor();
   const container = useRef<HTMLDivElement>(null);
   const space = useSize(container);
   const scale = Math.min(
@@ -34,6 +34,10 @@ export function Canvas({ showGuides }: { showGuides: boolean }) {
       ref={container}
       className="bg-muted/40 flex min-h-0 flex-1 items-center justify-center overflow-hidden"
       onClick={() => select(null)}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        chat.open({ x: event.clientX, y: event.clientY });
+      }}
     >
       <div
         className="relative shrink-0 shadow-lg"
