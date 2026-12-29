@@ -1,5 +1,6 @@
 """Uploaded files: where they are kept and what is inside them."""
 
+import asyncio
 import json
 import uuid
 from dataclasses import dataclass
@@ -68,7 +69,8 @@ async def _write(upload: UploadFile, path: Path) -> None:
             size += len(chunk)
             if size > MAX_BYTES:
                 raise BadFile("파일이 500MB를 넘습니다")
-            file.write(chunk)
+            # In a thread, because a slow disk would stop every other request meanwhile.
+            await asyncio.to_thread(file.write, chunk)
 
 
 async def inspect(path: Path, kind: AssetKind) -> MediaInfo:

@@ -7,7 +7,6 @@ import uuid
 from collections.abc import AsyncIterator
 from contextlib import suppress
 from pathlib import Path
-from string import Template
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -18,6 +17,7 @@ from app.config import settings
 from app.db import SessionLocal
 from app.llm.client import LLMClient
 from app.llm.model import AgentEvent, LLMError, ToolServer
+from app.llm.prompts import load_prompt
 from app.video import store
 from app.video.store import Video
 
@@ -64,7 +64,7 @@ async def answer(
             llm.work(
                 purpose="edit_video",
                 model=settings.assistant_model,
-                system=(PROMPTS / "system.md").read_text(),
+                system=load_prompt(PROMPTS / "system.md"),
                 prompt=write_prompt(video, request),
                 tools=ToolServer("video", f"{settings.api_url}/mcp/", draft.token),
                 on_event=events.put_nowait,
@@ -101,7 +101,7 @@ async def save(draft: Draft) -> None:
 
 def write_prompt(video: Video, request: AssistantRequest) -> str:
     document = video.document
-    settings_of_video = {
+    facts = {
         "width": document.width,
         "height": document.height,
         "fps": document.fps,
@@ -112,8 +112,9 @@ def write_prompt(video: Video, request: AssistantRequest) -> str:
         (layer for layer in document.layers if layer.id == request.selected_layer_id), None
     )
     conversation = [message.model_dump() for message in request.history]
-    return Template((PROMPTS / "request.md").read_text()).substitute(
-        video=as_json(settings_of_video),
+    return load_prompt(
+        PROMPTS / "request.md",
+        video=as_json(facts),
         layers="\n".join(as_json(layer) for layer in outline(document)),
         conversation="\n".join(as_json(message) for message in conversation) or "없음",
         frame=request.frame,
