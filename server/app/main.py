@@ -1,43 +1,39 @@
-import uuid
+from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from fastapi.responses import JSONResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.db import SessionDep
-from app.slideshow.document import SlideDocument
-from app.tables import DocumentRow
+from app.config import settings
+from app.slideshow.routes import router as slideshow_router
 
 app = FastAPI(title="reach")
+
+
+@app.middleware("http")
+async def reject_other_sites(request: Request, call_next):
+    """There is no login, so any page open in the browser could post here. Only ours may."""
+    origin = request.headers.get("origin")
+    if origin is not None and origin != settings.web_url:
+        return JSONResponse({"detail": "this origin is not allowed"}, status_code=403)
+    return await call_next(request)
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=[settings.web_url],
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# A site can point its own name at 127.0.0.1. Its requests still carry that name as the host.
+app.add_middleware(
+    TrustedHostMiddleware, allowed_hosts=[urlsplit(settings.api_url).hostname, "127.0.0.1"]
+)
+
+app.include_router(slideshow_router)
 
 
 @app.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok"}
-
-
-class StoredDocument(BaseModel):
-    id: uuid.UUID
-    document: SlideDocument
-
-
-@app.post("/documents")
-async def create_document(document: SlideDocument, session: SessionDep) -> StoredDocument:
-    row = DocumentRow(id=uuid.uuid4(), data=document.model_dump(mode="json"))
-    session.add(row)
-    await session.commit()
-    return StoredDocument(id=row.id, document=document)
-
-
-@app.get("/documents/{id}")
-async def read_document(id: uuid.UUID, session: SessionDep) -> StoredDocument:
-    row = await session.get(DocumentRow, id)
-    if row is None:
-        raise HTTPException(status_code=404, detail="document not found")
-    return StoredDocument(id=id, document=SlideDocument.model_validate(row.data))
