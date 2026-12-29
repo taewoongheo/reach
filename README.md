@@ -1,43 +1,53 @@
 # reach
 
-AI content distribution automation, from reference research to production, publishing, and performance tracking.
+AI content automation, from reference analysis to production, verification, publishing, and performance tracking.
 
 ## Structure
 
 ```
 reach/
-├─ server/             Python 3.12 · FastAPI (LangGraph, MCP)
+├─ server/             Python 3.12 · FastAPI · LangGraph
+│  └─ app/
+│     ├─ main.py       The API
+│     ├─ worker.py     The process that does the long work
+│     ├─ jobs/         Job queue in PostgreSQL
+│     └─ llm/          Every language model call goes through here
 ├─ web/                Next.js · React · TypeScript · Tailwind CSS
-├─ bench/              Serving benchmarks and load replay scripts
 ├─ docs/               Specs and decision records
-├─ docker-compose.yml  Local PostgreSQL and API
-└─ todo.md             Features by step
+├─ docker-compose.yml  Local PostgreSQL
+├─ dev.sh              Starts everything
+└─ todo.md             What is built and what comes next
 ```
+
+The browser talks only to the API. Work that takes longer than a request (planning, rendering) is saved as a job, and the worker picks it up, so restarting the API never interrupts it.
 
 ## Prerequisites
 
 - [uv](https://docs.astral.sh/uv/)
 - Node.js 22 or later, pnpm (via corepack)
 - Docker
+- [Claude Code](https://code.claude.com), logged in. Language model calls run through the `claude` command.
 
 ## Running locally
 
-Without a `.env`, docker compose uses its defaults: user, password, and database are all `reach`, on port 5432.
-
 ```bash
-docker compose up --build
+./dev.sh
 ```
 
-This starts PostgreSQL and the API. The API applies pending migrations on start, runs on http://localhost:8000, and reloads when code under `server/` changes. Interactive docs are at `/docs`. `--build` is needed only the first time and after `pyproject.toml` or `uv.lock` changes.
+This starts PostgreSQL in Docker, applies pending migrations, and runs the API on http://localhost:8000 (interactive docs at `/docs`), the worker, and the dashboard on http://localhost:3000. The API and the worker restart when code under `server/app` changes.
 
-Tests, lint, and new migrations run on the host:
+Settings are listed in `server/app/config.py`. Override them with environment variables or a `.env` file in the repository root.
+
+## Checks
+
+The server tests need the database running. They use a separate database, `reach_test`.
 
 ```bash
-cd server && uv sync && uv run pytest
+cd server && uv run pytest && uv run ruff check . && uv run ruff format --check .
 ```
 
 ```bash
-cd web && pnpm install && pnpm dev
+cd web && pnpm check
 ```
 
-With the API running, `pnpm gen:api` in `web/` regenerates `src/lib/api.d.ts` from the API's OpenAPI spec. Run it after changing the Pydantic models, and commit the result.
+After changing the API, run `pnpm gen:api` in `web/` with the API running and commit the result. It regenerates `src/lib/api.d.ts` from the OpenAPI spec.
