@@ -22,7 +22,7 @@ from app.production.provider import ProviderError
 from app.production.scenes import SceneError, make_scenes
 from app.production.shots import EpisodeDraft, write_shots
 from app.production.word_times import HeardWord, ListeningError, match
-from app.tables import ContentRow, GenerationRow, RunRow
+from app.tables import AssetRow, ContentRow, GenerationRow, RunRow
 from app.video import store
 from tests.fakes import ScriptedModel, client
 from tests.planning_samples import DEADLIFT
@@ -191,6 +191,27 @@ async def test_a_video_that_failed_is_ordered_again(service, order):
     assert len(service.videos) == 4
 
 
+async def test_a_picture_that_cannot_be_read_leaves_no_file(service, order, session):
+    service.drawings = {**service.drawings, "image": b"not a picture"}
+    before = set(settings.data_dir.glob("assets/*"))
+    with pytest.raises(SceneError):
+        await make_scenes(*order)
+    # The videos are fine and stay: the one that came, and its cut-out.
+    new = {path.name for path in set(settings.data_dir.glob("assets/*")) - before}
+    assert new == {str(id) for id in await session.scalars(select(AssetRow.id))}
+
+
+async def test_runs_can_need_the_same_closing_scene_at_once(
+    session, drawings, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    settings.cta_dir.mkdir(parents=True)
+    (settings.cta_dir / "start.png").write_bytes(drawings["image"])
+    first, *others = await asyncio.gather(*(scenes.closing_scenes() for _ in range(4)))
+    assert first["cta_start"] is not None
+    assert all(other == first for other in others)
+
+
 async def test_an_approved_plan_becomes_an_edit_with_pictures_and_voice(
     service, voice_service, session, monkeypatch
 ):
@@ -322,7 +343,7 @@ async def test_the_script_is_read_by_the_chosen_voice(voice_service, session, mo
 
     monkeypatch.setattr(word_times, "find_word_times", hear)
     monkeypatch.setattr(word_times, "check_ready", lambda: None)
-    voice = await narration.record(PLAN)
+    voice = await narration.record(uuid.uuid4(), PLAN)
 
     [asked] = voice_service
     assert asked["generation_config"]["speech_config"] == [{"voice": "voices/z1"}]
@@ -339,8 +360,21 @@ async def test_the_script_is_read_by_the_chosen_voice(voice_service, session, mo
 async def test_nothing_is_read_aloud_that_could_not_be_timed(voice_service, monkeypatch):
     monkeypatch.setattr(settings, "whisper_model", None)
     with pytest.raises(ListeningError, match="WHISPER_MODEL"):
-        await narration.record(PLAN)
+        await narration.record(uuid.uuid4(), PLAN)
     assert voice_service == []
+
+
+async def test_a_voice_that_was_paid_for_is_used_again(voice_service, session, monkeypatch):
+    async def hear_nothing(audio, words) -> list[float]:
+        raise ListeningError("nothing was heard")
+
+    monkeypatch.setattr(word_times, "find_word_times", hear_nothing)
+    monkeypatch.setattr(word_times, "check_ready", lambda: None)
+    run_id = uuid.uuid4()
+    for _ in range(2):
+        with pytest.raises(ListeningError):
+            await narration.record(run_id, PLAN)
+    assert len(voice_service) == 1
 
 
 # The calls

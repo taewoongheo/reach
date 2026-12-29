@@ -9,6 +9,7 @@ from app.config import settings
 from app.db import SessionLocal
 from app.planning.schema import Plan, Slot
 from app.production import speech, word_times
+from app.tables import AssetRow
 
 # The day each part begins with. The voice says it, so its card gets the time that takes.
 CARDS: dict[Slot, str] = {
@@ -63,7 +64,7 @@ def write_script(plan: Plan) -> list[SpokenLine]:
     return lines
 
 
-async def record(plan: Plan) -> Narration:
+async def record(run_id: uuid.UUID, plan: Plan) -> Narration:
     """Have the script read aloud, and find out when each word is said."""
     lines = write_script(plan)
     if not settings.gemini_api_key.get_secret_value():
@@ -71,14 +72,25 @@ async def record(plan: Plan) -> Narration:
     # Asked first, because a voice without times can't be used and would be paid for in vain.
     word_times.check_ready()
 
-    async with speech.open_client() as client:
-        voice = await speech.read_aloud(client, "\n".join(line.text for line in lines))
-    async with SessionLocal() as session:
-        asset = await files.keep(session, voice, f"{plan.exercise} voice", "audio/wav")
-        await session.commit()
+    asset_id = await _read_aloud(run_id, f"{plan.exercise} voice", lines)
     words = [word for line in lines for word in line.words]
-    times = await word_times.find_word_times(files.path_of(asset.id), words)
-    return Narration(asset_id=asset.id, lines=spread(lines, times))
+    times = await word_times.find_word_times(files.path_of(asset_id), words)
+    return Narration(asset_id=asset_id, lines=spread(lines, times))
+
+
+async def _read_aloud(run_id: uuid.UUID, name: str, lines: list[SpokenLine]) -> uuid.UUID:
+    """Return the file of the voice. A run that is tried again gets the one it paid for before."""
+    script = "\n".join(line.text for line in lines)
+    asset_id = uuid.uuid5(run_id, script)
+    async with SessionLocal() as session:
+        if await session.get(AssetRow, asset_id):
+            return asset_id
+    async with speech.open_client() as client:
+        voice = await speech.read_aloud(client, script)
+    async with SessionLocal() as session:
+        await files.keep(session, voice, name, "audio/wav", asset_id)
+        await session.commit()
+    return asset_id
 
 
 def estimate(lines: list[SpokenLine]) -> Narration:

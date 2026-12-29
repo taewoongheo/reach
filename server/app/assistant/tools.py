@@ -72,6 +72,8 @@ def describe_changes(before: VideoDocument, after: VideoDocument) -> str:
         "removed": [layer.name for id, layer in old.items() if id not in new],
     }
     lines = [f"{verb} {len(names)}: {', '.join(names)}" for verb, names in groups.items() if names]
+    if [id for id in old if id in new] != [id for id in new if id in old]:
+        lines.append("the layers are stacked in another order")
     return "\n".join(["done", *lines])
 
 

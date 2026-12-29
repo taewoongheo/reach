@@ -8,7 +8,8 @@ import uuid
 from collections.abc import Awaitable, Iterable, Sequence
 from pathlib import Path
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.assets import files
 from app.config import settings
@@ -148,26 +149,32 @@ class SceneOrder:
         content_type = "image/png" if is_image else "video/mp4"
         async with SessionLocal() as session:
             asset = await files.keep(session, picture, f"{self._slot} (원본)", content_type)
+            # Together with the file, or a crash in between would have the scene paid for twice.
+            await update_scene(session, scene, source_asset_id=asset.id, cost_usd=cost)
             await session.commit()
-        await self._change(scene, source_asset_id=asset.id, cost_usd=cost)
 
     async def _save_cut_out(self, scene: GenerationRow) -> None:
         asset_id = uuid.uuid4()
-        source, output = files.path_of(scene.source_asset_id), files.path_of(asset_id)
-        await remove_background(source, scene.kind, output)
-        async with SessionLocal() as session:
-            await files.add_row(session, asset_id, self._slot, OUTPUT_TYPES[scene.kind])
-            await session.commit()
-        await self._change(scene, asset_id=asset_id, status="succeeded")
+        with files.new_file(asset_id) as output:
+            await remove_background(files.path_of(scene.source_asset_id), scene.kind, output)
+            async with SessionLocal() as session:
+                await files.add_row(session, asset_id, self._slot, OUTPUT_TYPES[scene.kind])
+                await update_scene(session, scene, asset_id=asset_id, status="succeeded")
+                await session.commit()
 
     async def _change(self, scene: GenerationRow, **values: object) -> None:
         async with SessionLocal() as session:
-            await session.execute(
-                update(GenerationRow).where(GenerationRow.id == scene.id).values(**values)
-            )
+            await update_scene(session, scene, **values)
             await session.commit()
-        for name, value in values.items():
-            setattr(scene, name, value)
+
+
+async def update_scene(session: AsyncSession, scene: GenerationRow, **values: object) -> None:
+    """Change the row, and the copy that is worked with. The caller commits."""
+    await session.execute(
+        update(GenerationRow).where(GenerationRow.id == scene.id).values(**values)
+    )
+    for name, value in values.items():
+        setattr(scene, name, value)
 
 
 async def abandon(run_id: uuid.UUID) -> None:
@@ -194,10 +201,13 @@ async def _closing_scene(slot: Slot) -> uuid.UUID | None:
     # The id comes from the content, so all episodes share one copy until the file changes.
     asset_id = uuid.uuid5(uuid.NAMESPACE_OID, hashlib.sha256(path.read_bytes()).hexdigest())
     async with SessionLocal() as session:
+        # Two runs can get here at the same time. The second waits, and then finds the file.
+        await session.execute(select(func.pg_advisory_xact_lock(asset_id.int % 2**63)))
         if await session.get(AssetRow, asset_id) is None:
-            await asyncio.to_thread(shutil.copyfile, path, files.make_room(asset_id))
-            await files.add_row(session, asset_id, slot, content_type)
-            await session.commit()
+            with files.new_file(asset_id) as copy:
+                await asyncio.to_thread(shutil.copyfile, path, copy)
+                await files.add_row(session, asset_id, slot, content_type)
+                await session.commit()
     return asset_id
 
 
