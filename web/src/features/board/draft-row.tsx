@@ -11,7 +11,14 @@ import { cornerRadius, type Place } from "./layout";
 import { select } from "./selection";
 import { Title } from "./title";
 
-export type DraftNode = Node<{ places: Place[]; onClose: () => void }, "draft">;
+export type DraftNode = Node<
+  {
+    places: Place[];
+    /** Undefined when there is nothing else on the canvas to go back to. */
+    onClose: (() => void) | undefined;
+  },
+  "draft"
+>;
 
 /** The next content: its title with a blank in it. Filling in the exercise starts the work. */
 export function DraftRow({ data: { places, onClose } }: NodeProps<DraftNode>) {
@@ -27,14 +34,14 @@ export function DraftRow({ data: { places, onClose } }: NodeProps<DraftNode>) {
     const exercise = String(new FormData(event.currentTarget).get("exercise"));
     createRun.mutate(exercise, {
       onSuccess: (run) => {
-        onClose();
+        onClose?.();
         select(run.id);
       },
     });
   }
 
   function cancelOnEscape(event: KeyboardEvent) {
-    if (event.key === "Escape") onClose();
+    if (event.key === "Escape") onClose?.();
   }
 
   return (
@@ -70,9 +77,11 @@ export function DraftRow({ data: { places, onClose } }: NodeProps<DraftNode>) {
           기획 시작
           <ArrowRight />
         </Button>
-        <Button type="button" size="lg" variant="ghost" onClick={onClose}>
-          취소
-        </Button>
+        {onClose && (
+          <Button type="button" size="lg" variant="ghost" onClick={onClose}>
+            취소
+          </Button>
+        )}
         {createRun.error && (
           <p role="alert" className="text-sm text-red-700">
             {createRun.error.message}

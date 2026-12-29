@@ -61,6 +61,8 @@ export function rowWidth(places: Place[]) {
   return last.x + last.width;
 }
 
+// More rows at once would be too small to tell apart.
+const ROWS_AT_START = 4;
 export const HUB = { width: 440, height: 640, gap: 220 };
 
 /**
@@ -72,6 +74,10 @@ export class Rows {
     readonly count: number,
     readonly width: number,
   ) {}
+
+  withoutOne() {
+    return new Rows(this.count - 1, this.width);
+  }
 
   /** The top edge of a row. The row at -1 is the empty one where the next content is started. */
   top(index: number) {
@@ -89,6 +95,15 @@ export class Rows {
   /** Where a new content is typed. Not the whole row, which has nothing in it yet. */
   draft(): Rect {
     return { x: 0, y: this.top(-1), width: 1100, height: ROW_HEIGHT };
+  }
+
+  /** What to look at first: the newest rows, with the hub while it is close to them. */
+  start(): Rect {
+    if (this.count === 0) return around(this.hub(), this.draft());
+    const newest = this.from(0, ROWS_AT_START);
+    const withHub = around(this.hub(), newest);
+    const isClose = withHub.height <= (ROWS_AT_START + 1) * ROW_HEIGHT;
+    return isClose ? withHub : newest;
   }
 
   /** The hub stands beside the rows, in the middle of all of them. */

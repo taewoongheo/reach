@@ -29,6 +29,12 @@ export function PostForm({ post }: { post: Post }) {
   const [opened, setOpened] = useState(post);
   const problem = changePost.error ?? deletePost.error;
 
+  function remove() {
+    const question = "적어 둔 성과도 함께 지워집니다. 지울까요?";
+    if (post.measured_at && !window.confirm(question)) return;
+    deletePost.mutate(undefined);
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const changes = readChanges(opened, new FormData(event.currentTarget));
@@ -53,7 +59,7 @@ export function PostForm({ post }: { post: Post }) {
           aria-label={`${PLATFORM_LABELS[post.platform]} 게시 취소`}
           title="잘못 등록했을 때만 지웁니다. 올린 영상은 그대로 있습니다."
           disabled={deletePost.isPending}
-          onClick={() => deletePost.mutate(undefined)}
+          onClick={remove}
         >
           <Trash2 />
         </Button>

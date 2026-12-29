@@ -28,7 +28,7 @@ export function contentNodes(
 export function draftNode(
   places: Place[],
   rows: Rows,
-  onClose: () => void,
+  onClose: (() => void) | undefined,
 ): DraftNode {
   return {
     id: "draft",

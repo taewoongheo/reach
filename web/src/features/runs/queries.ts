@@ -23,6 +23,7 @@ export type Board = Schemas["Board"];
 
 const POLL_MS = 1000;
 const HISTORY_PAGE = 30;
+const MAX_ROWS = 100; // The most the server gives at once.
 
 export function isWorking(status: RunStatus) {
   return status === "queued" || status === "running";
@@ -40,7 +41,10 @@ function isBusy(run: RunDetail) {
 export function useBoard(askedFor: string | null) {
   const board = useQuery({
     queryKey: ["runs", "board"],
-    queryFn: () => unwrap(api.GET("/runs/board")),
+    queryFn: () =>
+      unwrap(
+        api.GET("/runs/board", { params: { query: { limit: MAX_ROWS } } }),
+      ),
     refetchInterval: (query: Query<Board>) =>
       query.state.data?.runs.some(isBusy) && POLL_MS,
   });

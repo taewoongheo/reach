@@ -14,6 +14,7 @@ import { areCopies, sharedChanges } from "./elements";
 // The same limits as in server/app/video/document.py
 const MAX_FRAMES = 108_000;
 export const MAX_LAYERS = 200;
+const MAX_WORD_STARTS = 200;
 const COPY_OFFSET = 40;
 
 export function isFull(document: VideoDocument) {
@@ -77,20 +78,22 @@ export function addCopy(
   copy: { id: string; start: number; linked: boolean },
 ): VideoDocument {
   if (isFull(document)) return document;
+  // It may have been in the clipboard for a while, and have another look or element by now.
+  const original = document.layers.find(({ id }) => id === layer.id) ?? layer;
   const element_id = copy.linked
-    ? (layer.element_id ?? crypto.randomUUID())
+    ? (original.element_id ?? crypto.randomUUID())
     : null;
   const added = {
-    ...moveInTime(layer, copy.start - layer.start),
+    ...moveInTime(original, copy.start - original.start),
     id: copy.id,
     element_id,
     // A little to the side, or nobody could see that there are two.
-    x: layer.x + COPY_OFFSET,
-    y: layer.y + COPY_OFFSET,
+    x: original.x + COPY_OFFSET,
+    y: original.y + COPY_OFFSET,
   };
   const layers = copy.linked
     ? document.layers.map((other) =>
-        other.id === layer.id ? { ...other, element_id } : other,
+        other.id === original.id ? { ...other, element_id } : other,
       )
     : document.layers;
   return { ...document, layers: [...layers, added] };
@@ -171,7 +174,8 @@ export function setWordByWord(
   layer: LayerOf<"text">,
   wordByWord: boolean,
 ): Layer {
-  const words = splitWords(layer.text);
+  // When there are more words, the last start stands for all that are left.
+  const words = splitWords(layer.text).slice(0, MAX_WORD_STARTS);
   const word_starts = wordByWord
     ? words.map((_, i) => Math.floor((i * layer.duration) / words.length))
     : [];

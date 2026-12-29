@@ -48,7 +48,7 @@ export function useShortcuts() {
       void session.flush();
       return;
     }
-    if (replacing || isTextInput(event.target)) return;
+    if (replacing || takesKeys(event.target)) return;
     const action = actionFor(event);
     if (!action) return;
     event.preventDefault();
@@ -62,8 +62,13 @@ export function useShortcuts() {
   }, []);
 }
 
-function isTextInput(target: EventTarget | null) {
-  return target instanceof Element && target.matches("input, textarea, select");
+/** A field, and everything in the chat or in a menu, has its own use for the keys. */
+function takesKeys(target: EventTarget | null) {
+  return (
+    target instanceof Element &&
+    target.closest("input, textarea, select, [role=dialog], [role=menu]") !==
+      null
+  );
 }
 
 /** Space presses a focused button, so it must not also play the video. */

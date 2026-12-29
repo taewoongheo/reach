@@ -36,7 +36,11 @@ export function StepPanel({
 }) {
   useEffect(() => {
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
+      // While someone writes, Escape must not throw away what they wrote.
+      const writes =
+        event.target instanceof Element &&
+        event.target.matches("input, textarea");
+      if (event.key === "Escape" && !writes) onClose();
     }
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
@@ -48,7 +52,8 @@ export function StepPanel({
   return (
     <aside
       aria-labelledby="panel-title"
-      className="bg-background shadow-board animate-in fade-in slide-in-from-right-4 absolute inset-y-3 right-3 z-10 flex w-[min(30rem,calc(100%-1.5rem))] flex-col overflow-hidden rounded-3xl break-keep duration-300 motion-reduce:animate-none"
+      // `nokey` keeps the canvas from taking the space bar away from what is in here.
+      className="nokey bg-background shadow-board animate-in fade-in slide-in-from-right-4 absolute inset-y-3 right-3 z-10 flex w-[min(30rem,calc(100%-1.5rem))] flex-col overflow-hidden rounded-3xl break-keep duration-300 motion-reduce:animate-none"
     >
       <header className="flex items-start justify-between gap-3 px-6 pt-5 pb-4">
         <div>
@@ -61,7 +66,9 @@ export function StepPanel({
         </div>
         <div className="-mr-2 flex items-center gap-2">
           {/* Only where the run is now, because these stop or restart it there. */}
-          {run.steps.at(-1)?.name === name && <RunControls run={run} />}
+          {run.steps.at(-1)?.name === name && (
+            <RunControls key={run.id} run={run} />
+          )}
           <Button
             variant="ghost"
             size="icon"

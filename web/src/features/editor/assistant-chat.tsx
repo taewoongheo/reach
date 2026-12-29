@@ -1,6 +1,12 @@
 import { Menu } from "@base-ui/react/menu";
 import { ArrowUp, Check, Plus, Square, X } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -29,9 +35,8 @@ export function AssistantChat({
   place: Point;
   assistant: Assistant;
 }) {
-  const { chat } = useEditor();
+  const { moved, drag, input, close } = useEditor().chat;
   const { messages, isRunning } = assistant;
-  const [moved, setMoved] = useState<Point>({ x: 0, y: 0 });
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
@@ -41,22 +46,29 @@ export function AssistantChat({
     <section
       role="dialog"
       aria-label="AI 편집"
+      // A click anywhere in it keeps the focus here, so Escape still works.
+      tabIndex={-1}
       onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.nativeEvent.isComposing)
-          chat.close();
+        // It stays open while the assistant works, because the button to stop it is in here.
+        if (
+          event.key === "Escape" &&
+          !event.nativeEvent.isComposing &&
+          !isRunning
+        )
+          close();
       }}
       style={{
         ...besides(place),
         width: WIDTH,
         translate: `${moved.x}px ${moved.y}px`,
       }}
-      className="bg-background animate-in fade-in zoom-in-95 fixed z-50 flex flex-col overflow-hidden rounded-2xl border shadow-xl duration-150 motion-reduce:animate-none"
+      className="bg-background animate-in fade-in zoom-in-95 fixed z-50 flex flex-col overflow-hidden rounded-2xl border shadow-xl duration-150 outline-none motion-reduce:animate-none"
     >
       <header
         className="flex shrink-0 cursor-grab touch-none items-center justify-between py-2 pr-2 pl-4 active:cursor-grabbing"
         onPointerDown={(event) =>
           followPointer(event, (dx, dy) =>
-            setMoved({ x: moved.x + dx, y: moved.y + dy }),
+            drag({ x: moved.x + dx, y: moved.y + dy }),
           )
         }
       >
@@ -65,9 +77,10 @@ export function AssistantChat({
           variant="ghost"
           size="icon-sm"
           aria-label="닫기"
+          disabled={isRunning}
           // Or the press would start a drag of the window.
           onPointerDown={(event) => event.stopPropagation()}
-          onClick={chat.close}
+          onClick={close}
         >
           <X />
         </Button>
@@ -84,7 +97,7 @@ export function AssistantChat({
           <div ref={end} />
         </div>
       )}
-      <MessageForm assistant={assistant} />
+      <MessageForm assistant={assistant} input={input} />
     </section>
   );
 }
@@ -209,7 +222,13 @@ function Message({
   );
 }
 
-function MessageForm({ assistant }: { assistant: Assistant }) {
+function MessageForm({
+  assistant,
+  input,
+}: {
+  assistant: Assistant;
+  input: RefObject<HTMLTextAreaElement | null>;
+}) {
   const [draft, setDraft] = useState("");
 
   function send() {
@@ -229,6 +248,7 @@ function MessageForm({ assistant }: { assistant: Assistant }) {
     >
       <Targets />
       <Textarea
+        ref={input}
         autoFocus
         aria-label="AI에게 할 말"
         placeholder="이걸 어떻게 바꿀까요?"

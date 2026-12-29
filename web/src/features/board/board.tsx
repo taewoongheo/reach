@@ -66,9 +66,6 @@ export function Board() {
   );
 }
 
-// How many rows are in view at first. More would be too small to tell apart.
-const ROWS_AT_START = 4;
-
 function Canvas({
   runs,
   summary,
@@ -98,12 +95,14 @@ function Canvas({
   const drafting = asked || count === 0;
   const [published, setPublished] = useState<string | null>(null);
 
+  // A content that is posted is here only as long as the URL asks for it.
+  const isGuest = runs[index]?.posts.length > 0;
   const startDraft = useCallback(() => {
     selectNothing();
     setPublished(null);
     setAsked(true);
-    show(rows.draft());
-  }, [rows, show]);
+    show((isGuest ? rows.withoutOne() : rows).draft());
+  }, [rows, isGuest, show]);
   const endDraft = useCallback(() => setAsked(false), []);
 
   // Go to what the URL names, but only when that changes: new data must not move the canvas.
@@ -117,8 +116,7 @@ function Canvas({
     const instantly = last === null;
     if (index < 0) {
       // Only at the start. When nothing is selected any more, everything stays where it is.
-      const newest = count ? rows.from(0, ROWS_AT_START) : rows.draft();
-      if (instantly) show(around(rows.hub(), newest), { instantly });
+      if (instantly) show(rows.start(), { instantly });
     } else if (place) {
       show(
         { ...place, y: rows.top(index) + place.y },
@@ -134,7 +132,11 @@ function Canvas({
     const contents = contentNodes(runs, places, rows, { runId, step });
     const hub = hubNode(runs, summary, rows, startDraft);
     return drafting
-      ? [hub, draftNode(places, rows, endDraft), ...contents]
+      ? [
+          hub,
+          draftNode(places, rows, count > 0 ? endDraft : undefined),
+          ...contents,
+        ]
       : [hub, ...contents];
   }, [
     runs,
@@ -143,6 +145,7 @@ function Canvas({
     rows,
     runId,
     step,
+    count,
     drafting,
     startDraft,
     endDraft,
@@ -195,9 +198,8 @@ function Canvas({
           onClose={() => select(runs[index].id)}
           onPublished={() => {
             setPublished(runs[index].exercise);
-            // Its row stays as long as the URL asks for it.
             selectNothing();
-            show(around(rows.hub(), rows.from(0, ROWS_AT_START)));
+            show(rows.withoutOne().start());
           }}
         />
       )}
