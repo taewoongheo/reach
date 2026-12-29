@@ -65,16 +65,18 @@ def parse_result(stdout: str, stderr: str) -> Completion:
             f"claude gave no JSON result: {stderr.strip()[-500:]}", retryable=False
         ) from error
 
+    usage = parse_usage(result)
     if result.get("is_error"):
         status = result.get("api_error_status")
         raise LLMError(
             result.get("result") or f"claude failed ({status})",
             retryable=status in RETRYABLE_STATUS,
+            usage=usage,
         )
     output = result.get("structured_output")
     if not isinstance(output, dict):
-        raise LLMError("claude did not answer in the requested format", retryable=True)
-    return Completion(output=output, usage=parse_usage(result))
+        raise LLMError("claude did not answer in the requested format", retryable=True, usage=usage)
+    return Completion(output=output, usage=usage)
 
 
 def parse_usage(result: dict[str, Any]) -> Usage:

@@ -15,7 +15,8 @@ app = FastAPI(title="reach")
 async def reject_other_sites(request: Request, call_next):
     """There is no login, so any page open in the browser could post here. Only ours may."""
     origin = request.headers.get("origin")
-    if origin is not None and origin != settings.web_url:
+    # The API's own origin is its /docs page.
+    if origin not in (None, settings.web_url, settings.api_url):
         return JSONResponse({"detail": "this origin is not allowed"}, status_code=403)
     return await call_next(request)
 

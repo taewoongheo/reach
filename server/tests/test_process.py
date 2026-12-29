@@ -47,3 +47,30 @@ async def test_cancelling_stops_the_program(tmp_path):
         await task
     await asyncio.sleep(1.2)
     assert not finished.exists()
+
+
+async def test_a_program_left_behind_by_a_finished_one_is_stopped(tmp_path):
+    survived = tmp_path / "survived"
+    # It gives up its outputs, so nothing but its process group connects it to us.
+    script = f"(sleep 1; touch {survived}) >/dev/null 2>&1 & exit 0"
+    completed = await run_process(["sh", "-c", script], timeout=10)
+    assert completed.exit_code == 0
+    await asyncio.sleep(1.2)
+    assert not survived.exists()
+
+
+async def test_cancelling_twice_still_stops_a_program_that_ignores_the_first_signal(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr("app.process.GRACE_SECONDS", 0.5)
+    survived = tmp_path / "survived"
+    script = f"trap '' TERM; sleep 2; touch {survived}"
+    task = asyncio.create_task(run_process(["sh", "-c", script], timeout=10))
+    await asyncio.sleep(0.2)
+    task.cancel()
+    await asyncio.sleep(0.1)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    await asyncio.sleep(2)
+    assert not survived.exists()

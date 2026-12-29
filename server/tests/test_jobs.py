@@ -1,4 +1,6 @@
 import asyncio
+from contextlib import suppress
+from datetime import timedelta
 
 from sqlalchemy import func, select, update
 
@@ -41,7 +43,7 @@ async def test_two_workers_never_get_the_same_job(session):
             return await queue.claim(own_session, worker)
 
     claimed = await asyncio.gather(*(claim(f"worker-{n}") for n in range(8)))
-    ids = [job.id for job in claimed if job]
+    ids = [claim.job_id for claim in claimed if claim]
     assert len(ids) == len(set(ids)) == 5
 
 
@@ -52,19 +54,22 @@ async def test_a_job_whose_worker_died_goes_to_another(session):
 
     await let_lease_run_out(session, job)
     taken = await queue.claim(session, "second")
-    assert taken.id == job.id
+    assert taken.job_id == job.id
     assert taken.attempts == 2
 
 
-async def test_a_worker_that_lost_its_lease_cannot_finish_the_job(session):
+async def test_a_lost_lease_gives_no_right_to_the_job(session):
     job = await add_job(session)
-    await queue.claim(session, "first")
+    # One worker does several jobs at once, so the same worker can be the one that takes it again.
+    lost = await queue.claim(session, "worker")
     await let_lease_run_out(session, job)
-    await queue.claim(session, "second")
+    current = await queue.claim(session, "worker")
 
-    assert await queue.extend_lease(session, job.id, "first") is False
-    await queue.finish(session, job.id, "first", "done")
+    assert await queue.extend_lease(session, lost) is False
+    await queue.finish(session, lost, "done")
     assert (await reload(session, job)).status == "running"
+    await queue.finish(session, current, "done")
+    assert (await reload(session, job)).status == "done"
 
 
 async def test_the_worker_runs_a_job_and_records_a_failure(session):
@@ -91,10 +96,10 @@ async def test_the_worker_runs_a_job_and_records_a_failure(session):
 
 
 async def test_a_job_that_keeps_killing_workers_is_given_up(session):
-    failures = []
+    runs, failures = [], []
 
     async def run(payload):
-        raise AssertionError("must not run again")
+        runs.append(payload)
 
     async def on_failed(payload, reason):
         failures.append(reason)
@@ -106,7 +111,7 @@ async def test_a_job_that_keeps_killing_workers_is_given_up(session):
     await Worker({"test": JobHandler(run, on_failed=on_failed)}).run_next()
 
     assert (await reload(session, job)).status == "failed"
-    assert len(failures) == 1
+    assert (len(runs), len(failures)) == (0, 1)
 
 
 async def test_cancelling_a_job_stops_its_work(session):
@@ -146,3 +151,43 @@ async def test_shutting_down_hands_the_job_back(session):
 
     assert (await reload(session, job)).status == "queued"
     assert job.attempts == 0
+
+
+async def test_shutting_down_works_even_when_a_handler_ignores_it(session):
+    started, runs = asyncio.Event(), []
+
+    async def run(payload):
+        runs.append(payload["number"])
+        started.set()
+        with suppress(asyncio.CancelledError):
+            await asyncio.sleep(30)
+
+    await add_job(session, number=1)
+    await add_job(session, number=2)
+    working = asyncio.create_task(Worker({"test": JobHandler(run)}, concurrency=1).run_forever())
+    await started.wait()
+    working.cancel()
+    await asyncio.wait({working}, timeout=5)
+
+    assert working.done()
+    assert runs == [1]
+
+
+async def test_work_stops_when_its_lease_cannot_be_extended(session, monkeypatch):
+    stopped = asyncio.Event()
+
+    async def run(payload):
+        try:
+            await asyncio.sleep(30)
+        finally:
+            stopped.set()
+
+    async def broken(session, claim):
+        raise ConnectionError("the database is gone")
+
+    await add_job(session)
+    monkeypatch.setattr(queue, "extend_lease", broken)
+    monkeypatch.setattr(queue, "LEASE", timedelta(seconds=0.3))
+    worker = Worker({"test": JobHandler(run)}, heartbeat_seconds=0.05)
+    await asyncio.wait_for(worker.run_next(), timeout=5)
+    assert stopped.is_set()
