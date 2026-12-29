@@ -248,6 +248,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/videos/{id}/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask Assistant */
+        post: operations["ask_assistant_videos__id__assistant_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents": {
         parameters: {
             query?: never;
@@ -323,6 +340,25 @@ export interface components {
             height: number | null;
             /** Duration Seconds */
             duration_seconds: number | null;
+        };
+        /** AssistantRequest */
+        AssistantRequest: {
+            /** Version */
+            version: number;
+            /** Message */
+            message: string;
+            /**
+             * History
+             * @default []
+             */
+            history: components["schemas"]["Message"][];
+            /**
+             * Frame
+             * @default 0
+             */
+            frame: number;
+            /** Selected Layer Id */
+            selected_layer_id?: string | null;
         };
         /** AudioLayer */
         AudioLayer: {
@@ -421,6 +457,28 @@ export interface components {
             chosen: number;
             /** Feedback */
             feedback?: string | null;
+        };
+        /** Failed */
+        Failed: {
+            /**
+             * Type
+             * @default failed
+             * @constant
+             */
+            type: "failed";
+            /** Message */
+            message: string;
+        };
+        /** Finished */
+        Finished: {
+            /**
+             * Type
+             * @default finished
+             * @constant
+             */
+            type: "finished";
+            /** Changed */
+            changed: boolean;
         };
         /** Frame */
         Frame: {
@@ -576,6 +634,16 @@ export interface components {
             cost_usd: number;
             /** Duration Ms */
             duration_ms: number;
+        };
+        /** Message */
+        Message: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Text */
+            text: string;
         };
         /** ModelUse */
         ModelUse: {
@@ -1198,6 +1266,28 @@ export interface components {
             line_height?: number | null;
             /** Align */
             align?: ("left" | "center" | "right") | null;
+        };
+        /** TextWritten */
+        TextWritten: {
+            /**
+             * Type
+             * @default text
+             * @constant
+             */
+            type: "text";
+            /** Text */
+            text: string;
+        };
+        /** ToolUsed */
+        ToolUsed: {
+            /**
+             * Type
+             * @default tool
+             * @constant
+             */
+            type: "tool";
+            /** Name */
+            name: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1879,6 +1969,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_assistant_videos__id__assistant_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
                 };
             };
             /** @description Validation Error */

@@ -1,18 +1,16 @@
 """The one place the app calls a language model from."""
 
 import asyncio
-import time
 import uuid
-from typing import Any, TypeVar
+from collections.abc import Callable
+from typing import TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from app.cancellation import finish_despite_cancel
 from app.config import settings
-from app.db import SessionLocal
 from app.llm.claude_cli import ClaudeCLI
-from app.llm.model import LanguageModel, LLMError, Usage
-from app.tables import LLMCallRow
+from app.llm.model import AgentEvent, LanguageModel, LLMError, ToolServer
+from app.llm.record import recorded, storable
 
 Answer = TypeVar("Answer", bound=BaseModel)
 
@@ -68,65 +66,47 @@ class LLMClient:
         prompt: str,
         step_id: uuid.UUID | None,
     ) -> Answer:
-        started = time.monotonic()
-        output: dict[str, Any] | None = None
-        usage = Usage()
-        failure: str | None = None
-        try:
+        call = {"purpose": purpose, "model": model, "system": system, "prompt": prompt}
+        async with recorded(**call, step_id=step_id) as outcome:
             completion = await self._language_model.complete(
                 model=model,
                 system=system,
                 prompt=prompt,
                 json_schema=answer_type.model_json_schema(),
             )
-            output, usage = storable(completion.output), completion.usage
-            return answer_type.model_validate(output)
-        except ValidationError as error:
-            failure = f"the answer broke its own schema: {error}"
-            raise LLMError(failure, retryable=True) from error
-        except LLMError as error:
-            failure, usage = str(error), error.usage
-            raise
-        except asyncio.CancelledError:
-            failure = "cancelled"
-            raise
-        except Exception as error:
-            failure = repr(error)
-            raise
-        finally:
-            row = LLMCallRow(
-                step_id=step_id,
-                purpose=purpose,
-                model=model,
-                system=system,
-                prompt=prompt,
-                output=output,
-                error=storable(failure),
-                input_tokens=usage.input_tokens,
-                cached_tokens=usage.cached_tokens,
-                output_tokens=usage.output_tokens,
-                cost_usd=usage.cost_usd,
-                duration_ms=round((time.monotonic() - started) * 1000),
+            outcome.output, outcome.usage = storable(completion.output), completion.usage
+            try:
+                return answer_type.model_validate(outcome.output)
+            except ValidationError as error:
+                reason = f"the answer broke its own schema: {error}"
+                raise LLMError(reason, retryable=True, usage=completion.usage) from error
+
+    async def work(
+        self,
+        *,
+        purpose: str,
+        model: str,
+        system: str,
+        prompt: str,
+        tools: ToolServer,
+        on_event: Callable[[AgentEvent], None],
+    ) -> str:
+        """Let the model use tools until it is done, and return what it said.
+
+        This is never retried: the tools may already have changed something.
+        """
+        call = {"purpose": purpose, "model": model, "system": system, "prompt": prompt}
+        async with recorded(**call) as outcome:
+            finished = await self._language_model.work(
+                model=model, system=system, prompt=prompt, tools=tools, on_event=on_event
             )
-            await finish_despite_cancel(_record(row))
-
-
-async def _record(row: LLMCallRow) -> None:
-    async with SessionLocal() as session:
-        session.add(row)
-        await session.commit()
-
-
-def storable(value: Any) -> Any:
-    """Replace U+0000, which a model can write and PostgreSQL can't store."""
-    match value:
-        case str():
-            return value.replace("\0", "\N{REPLACEMENT CHARACTER}")
-        case list():
-            return [storable(item) for item in value]
-        case dict():
-            return {storable(key): storable(item) for key, item in value.items()}
-    return value
+            outcome.output, outcome.usage = {"text": finished.text}, finished.usage
+            return finished.text
 
 
 llm = LLMClient(ClaudeCLI(settings.claude_command))
+
+
+def get_llm() -> LLMClient:
+    """For FastAPI's Depends, so a test can put another model in its place."""
+    return llm

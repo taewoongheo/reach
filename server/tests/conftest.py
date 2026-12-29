@@ -1,5 +1,7 @@
+import asyncio
 import os
 import tempfile
+import uuid
 
 from sqlalchemy import make_url
 
@@ -18,7 +20,9 @@ from sqlalchemy.ext.asyncio import create_async_engine  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.db import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
-from app.tables import Base  # noqa: E402
+from app.tables import Base, ContentRow, RunRow  # noqa: E402
+from app.video import store  # noqa: E402
+from tests.video_samples import document  # noqa: E402
 
 
 @pytest.fixture(scope="session")
@@ -47,3 +51,35 @@ async def session(database):
 async def client():
     async with AsyncClient(transport=ASGITransport(app), base_url=settings.api_url) as client:
         yield client
+
+
+@pytest.fixture
+async def video(client, session) -> dict:
+    """A saved video with one caption, as the API shows it."""
+    content = ContentRow(id=uuid.uuid4(), exercise="deadlift")
+    session.add(content)
+    await session.flush()
+    run = RunRow(id=uuid.uuid4(), content_id=content.id)
+    session.add(run)
+    await session.flush()
+    video_id = await store.create(session, run.id, document("one"))
+    await session.commit()
+    return (await client.get(f"/videos/{video_id}")).json()
+
+
+@pytest.fixture(scope="session")
+async def started_app():
+    """The app with its lifespan, which the tools need. The client above doesn't run it."""
+    started, done = asyncio.Event(), asyncio.Event()
+
+    async def live() -> None:
+        async with app.router.lifespan_context(app):
+            started.set()
+            await done.wait()
+
+    # A lifespan must end in the task it began in, and pytest runs setup and teardown in two.
+    task = asyncio.create_task(live())
+    await started.wait()
+    yield
+    done.set()
+    await task

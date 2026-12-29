@@ -9,7 +9,7 @@ export type SessionState = {
   document: VideoDocument;
   /** What the server has. Its document is the same object once everything is saved. */
   saved: Video;
-  /** An undo, a redo, or a reload is about to replace the document. */
+  /** An undo, a redo, a reload, or the assistant is about to replace the document. */
   replacing: boolean;
   problem: { message: string; conflict: boolean } | null;
 };
@@ -78,6 +78,15 @@ export class EditingSession {
   reload() {
     clearTimeout(this.#timer);
     return this.#replace(() => fetchVideo(this.#state.saved.id));
+  }
+
+  /** Let something else change the saved video, and then show what it made. */
+  handOver(work: (version: number) => Promise<void>) {
+    return this.#replace(async () => {
+      await this.#save();
+      await work(this.#state.saved.version);
+      return fetchVideo(this.#state.saved.id);
+    });
   }
 
   async #replace(fetchNext: () => Promise<Video>) {

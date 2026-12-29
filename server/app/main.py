@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
@@ -6,12 +7,27 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.assets.routes import router as assets_router
+from app.assistant.routes import router as assistant_router
+from app.assistant.tools import server as tool_server
 from app.config import settings
 from app.pipeline.routes import router as pipeline_router
 from app.slideshow.routes import router as slideshow_router
 from app.video.routes import router as video_router
 
-app = FastAPI(title="reach")
+# Stateless: every tool call carries its own token, so the server has no sessions to keep.
+tool_app = tool_server.streamable_http_app(
+    streamable_http_path="/", stateless_http=True, json_response=True
+)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # FastAPI doesn't start the apps that are mounted in it.
+    async with tool_server.session_manager.run():
+        yield
+
+
+app = FastAPI(title="reach", lifespan=lifespan)
 
 
 @app.middleware("http")
@@ -38,7 +54,9 @@ app.add_middleware(
 app.include_router(pipeline_router)
 app.include_router(video_router)
 app.include_router(assets_router)
+app.include_router(assistant_router)
 app.include_router(slideshow_router)
+app.mount("/mcp", tool_app)
 
 
 @app.get("/health")

@@ -14,6 +14,8 @@ reach/
 │     ├─ pipeline/     The steps of a video, their order, and the record of each run
 │     ├─ planning/     Prompts and rules for the script and the scenes
 │     ├─ video/        The edited video as data, its history, and rendering
+│     ├─ assistant/    Editing by talking: the tools Claude gets, and the conversation
+│     ├─ assets/       Uploaded pictures, clips, and sounds
 │     └─ llm/          Every language model call goes through here
 ├─ web/                Next.js · React · TypeScript · Tailwind CSS
 │  ├─ src/features/    One folder per part of the dashboard

@@ -1,0 +1,17 @@
+<video>
+$video
+</video>
+
+<layers>
+$layers
+</layers>
+
+<conversation>
+$conversation
+</conversation>
+
+지금 보고 있는 프레임: $frame
+선택한 요소: $selected
+
+사용자의 말:
+$message

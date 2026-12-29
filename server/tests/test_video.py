@@ -7,30 +7,12 @@ import pytest
 from pydantic import ValidationError
 
 from app.planning.template import build_plan
-from app.tables import ContentRow, RunRow
 from app.video import store
 from app.video.assemble import FPS, assemble
 from app.video.document import ShapeLayer, TextLayer, VideoDocument, VideoLayer
 from app.video.renderer import RenderError, render_frames, render_mp4
 from tests.planning_samples import DEADLIFT
-
-
-def document(text: str = "hello") -> VideoDocument:
-    layer = TextLayer(name="caption", duration=30, width=100, height=50, text=text)
-    return VideoDocument(layers=[layer])
-
-
-@pytest.fixture
-async def video(client, session) -> dict:
-    content = ContentRow(id=uuid.uuid4(), exercise="deadlift")
-    session.add(content)
-    await session.flush()
-    run = RunRow(id=uuid.uuid4(), content_id=content.id)
-    session.add(run)
-    await session.flush()
-    video_id = await store.create(session, run.id, document("one"))
-    await session.commit()
-    return (await client.get(f"/videos/{video_id}")).json()
+from tests.video_samples import document
 
 
 def text_of(video: dict) -> str:
