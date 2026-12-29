@@ -7,14 +7,21 @@ import type { Layer, VideoDocument } from "@/features/video/document";
 import { api, unwrap } from "@/lib/api-client";
 
 import { useEditor } from "./editor-context";
-import { addLayer, newMediaLayer, newShapeLayer, newTextLayer } from "./edits";
+import {
+  addLayer,
+  isFull,
+  MAX_LAYERS,
+  newMediaLayer,
+  newShapeLayer,
+  newTextLayer,
+} from "./edits";
 
 const ACCEPTED =
   "image/png,image/jpeg,image/webp,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/wav";
 
 /** New layers start at the frame on screen, in front of everything else. */
 export function AddLayerBar() {
-  const { session, select, currentFrame } = useEditor();
+  const { document, session, select, currentFrame } = useEditor();
   const fileInput = useRef<HTMLInputElement>(null);
   const upload = useMutation({ mutationFn: uploadAsset });
 
@@ -31,6 +38,12 @@ export function AddLayerBar() {
     }
   }
 
+  if (isFull(document))
+    return (
+      <p className="text-muted-foreground border-b p-3 text-xs">
+        요소는 {MAX_LAYERS}개까지 넣을 수 있습니다.
+      </p>
+    );
   return (
     <div className="space-y-2 border-b p-3">
       <div className="flex gap-1">

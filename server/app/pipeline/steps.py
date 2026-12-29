@@ -115,7 +115,8 @@ async def assemble_video(state: PipelineState, context: StepContext) -> Pipeline
 async def render_video(state: PipelineState, context: StepContext) -> PipelineState:
     async with SessionLocal() as session:
         video = await store.load(session, uuid.UUID(state["video_id"]))
-        render = renders.request(session, video)
+        # A worker that died in this step left a render behind. That one is finished first.
+        render = await renders.find_unfinished(session, video) or renders.request(session, video)
         await session.commit()
     await renders.perform(render.id)
     return {"render_id": str(render.id)}

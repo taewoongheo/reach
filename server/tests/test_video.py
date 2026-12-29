@@ -7,30 +7,13 @@ import pytest
 from pydantic import ValidationError
 
 from app.planning.template import build_plan
-from app.tables import ContentRow, RunRow
-from app.video import store
+from app.tables import AssetRow
+from app.video import renders, store
 from app.video.assemble import FPS, assemble
-from app.video.document import ShapeLayer, TextLayer, VideoDocument, VideoLayer
+from app.video.document import ImageLayer, ShapeLayer, TextLayer, VideoDocument, VideoLayer
 from app.video.renderer import RenderError, render_frames, render_mp4
 from tests.planning_samples import DEADLIFT
-
-
-def document(text: str = "hello") -> VideoDocument:
-    layer = TextLayer(name="caption", duration=30, width=100, height=50, text=text)
-    return VideoDocument(layers=[layer])
-
-
-@pytest.fixture
-async def video(client, session) -> dict:
-    content = ContentRow(id=uuid.uuid4(), exercise="deadlift")
-    session.add(content)
-    await session.flush()
-    run = RunRow(id=uuid.uuid4(), content_id=content.id)
-    session.add(run)
-    await session.flush()
-    video_id = await store.create(session, run.id, document("one"))
-    await session.commit()
-    return (await client.get(f"/videos/{video_id}")).json()
+from tests.video_samples import document
 
 
 def text_of(video: dict) -> str:
@@ -77,6 +60,25 @@ async def test_only_the_last_revisions_are_kept(client, video, monkeypatch):
     for _ in range(5):
         video = await step(client, video, "undo")
     assert text_of(video) == "two"
+
+
+async def test_a_layer_can_only_show_a_file_that_was_uploaded(client, session, video):
+    sound = AssetRow(id=uuid.uuid4(), name="a.mp3", kind="audio", content_type="audio/mpeg")
+    session.add(sound)
+    await session.commit()
+    layer = {"name": "a", "duration": 1, "width": 9, "height": 9}
+
+    async def save_picture(asset_id) -> int:
+        picture = ImageLayer(asset_id=asset_id, **layer)
+        body = VideoDocument(layers=[picture]).model_dump(mode="json")
+        path = f"/videos/{video['id']}"
+        return (await client.put(path, json={"version": 1, "document": body})).status_code
+
+    assert await save_picture(uuid.uuid4()) == 422
+    assert await save_picture(sound.id) == 422
+    sound.kind = "image"
+    await session.commit()
+    assert await save_picture(sound.id) == 200
 
 
 def test_an_edit_with_a_misspelled_field_is_refused():
@@ -131,3 +133,44 @@ async def test_the_renderer_makes_an_mp4(tmp_path):
 async def test_the_renderer_says_why_it_failed(tmp_path):
     with pytest.raises(RenderError, match="99"):
         await render_frames(small_document(), [99], tmp_path)
+
+
+async def test_clicking_three_times_makes_one_mp4(client, video):
+    path = f"/videos/{video['id']}/renders"
+    answers = await asyncio.gather(*(client.post(path) for _ in range(3)))
+    assert len({answer.json()["id"] for answer in answers}) == 1
+
+    changed = (await save(client, video, "two")).json()
+    assert (await client.post(path)).json()["version"] == changed["version"]
+    assert len((await client.get(path)).json()) == 2
+
+
+@pytest.mark.parametrize("waiting", [True, False])
+@pytest.mark.parametrize("if_stopped", ["cancelled", "queued"])
+async def test_a_stopped_render_says_so(client, video, monkeypatch, waiting, if_stopped):
+    started = asyncio.Event()
+
+    async def never_ends(*args) -> None:
+        started.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(renders, "render_mp4", never_ends)
+    render = (await client.post(f"/videos/{video['id']}/renders")).json()
+    if waiting:
+        await renders.one_at_a_time.acquire()
+    work = asyncio.create_task(renders.perform(uuid.UUID(render["id"]), if_stopped=if_stopped))
+    try:
+        if waiting:
+            await asyncio.sleep(0)
+        else:
+            await started.wait()
+        work.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await work
+    finally:
+        if waiting:
+            renders.one_at_a_time.release()
+
+    [render] = (await client.get(f"/videos/{video['id']}/renders")).json()
+    assert render["status"] == if_stopped
+    assert (render["finished_at"] is None) == (if_stopped == "queued")

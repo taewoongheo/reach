@@ -1,6 +1,6 @@
 "use client";
 
-import { Clapperboard } from "lucide-react";
+import { CalendarDays, Clapperboard, History } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -8,6 +8,13 @@ import { cn } from "@/lib/utils";
 
 const MENU = [
   { href: "/", section: "/runs", label: "제작", icon: Clapperboard },
+  {
+    href: "/calendar",
+    section: "/calendar",
+    label: "캘린더",
+    icon: CalendarDays,
+  },
+  { href: "/history", section: "/history", label: "기록", icon: History },
 ];
 
 export function AppSidebar() {

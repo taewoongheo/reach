@@ -85,7 +85,9 @@ def glutes_stay_unlit(plan: Plan) -> Iterator[Violation]:
 
 def day10_ends_where_the_feeling_was(plan: Plan) -> Iterator[Violation]:
     feeling = plan.scene("day10_feeling")
-    missing = [part for part in plan.body_parts if part.lower() not in feeling.line.lower()]
+    # Whole words, because "backward" says nothing about the back.
+    said = f" {' '.join(words(feeling.line))} "
+    missing = [part for part in plan.body_parts if f" {' '.join(words(part))} " not in said]
     if missing:
         yield broken(feeling, f"고정 문구의 부위({', '.join(missing)})를 이 대사에서 먼저 말한다")
 

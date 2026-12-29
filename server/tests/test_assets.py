@@ -35,6 +35,26 @@ async def test_an_upload_is_measured_and_served(client, session, tmp_path):
     assert (served.status_code, served.content) == (206, clip[:4])
 
 
+async def test_a_file_that_is_shown_turned_is_measured_as_shown(client, session, tmp_path):
+    make_media(tmp_path / "a.mp4", "testsrc=size=64x48:rate=30:duration=1")
+    turn = [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-display_rotation",
+        "90",
+        "-i",
+        "a.mp4",
+        "-c",
+        "copy",
+        "b.mp4",
+    ]
+    subprocess.run(turn, check=True, cwd=tmp_path)
+    clip = (tmp_path / "b.mp4").read_bytes()
+    asset = (await upload(client, "clip.mp4", clip, "video/mp4")).json()
+    assert (asset["width"], asset["height"]) == (48, 64)
+
+
 @pytest.mark.parametrize(
     ("name", "content", "content_type"),
     [
@@ -48,6 +68,29 @@ async def test_a_refused_file_leaves_nothing_behind(
     before = stored_files()
     assert (await upload(client, name, content, content_type)).status_code == 422
     assert stored_files() == before
+
+
+async def test_a_video_that_is_sent_as_a_picture_is_refused(client, session, tmp_path):
+    clip = make_media(tmp_path / "a.mp4", "testsrc=size=64x48:rate=30:duration=1")
+    assert (await upload(client, "a.png", clip, "image/png")).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("name", "content_type", "source"),
+    [
+        ("a.png", "image/png", "testsrc=size=64x48:duration=0.04"),
+        ("a.jpg", "image/jpeg", "testsrc=size=64x48:duration=0.04"),
+        ("a.webm", "video/webm", "testsrc=size=64x48:duration=0.2"),
+        ("a.mp3", "audio/mpeg", "sine=duration=0.2"),
+        ("a.m4a", "audio/mp4", "sine=duration=0.2"),
+        ("a.wav", "audio/wav", "sine=duration=0.2"),
+    ],
+)
+async def test_every_kind_of_file_is_accepted(
+    client, session, tmp_path, name, content_type, source
+):
+    content = make_media(tmp_path / name, source)
+    assert (await upload(client, name, content, content_type)).status_code == 201
 
 
 async def test_a_file_that_is_too_big_is_refused(client, session, stored_files, monkeypatch):

@@ -1,8 +1,8 @@
 """The order of the steps.
 
-suggest_stuck_points → write_plan → check_rules → approve_plan → end
-                           ↑             │              │
-                           ├─ broken ────┘              │
+suggest_stuck_points → write_plan → check_rules → approve_plan → make_assets → assemble_video
+                           ↑             │              │                             ↓
+                           ├─ broken ────┘              │                       render_video
                            └─ sent back ────────────────┘
 """
 

@@ -1,6 +1,5 @@
 """The job that moves a run forward, until it ends or needs a person."""
 
-import uuid
 from typing import Any
 
 from langgraph.graph.state import CompiledStateGraph
@@ -10,8 +9,10 @@ from app.db import SessionLocal
 from app.jobs.worker import JobHandler, Payload
 from app.llm.client import LLMClient
 from app.pipeline import runs
+from app.pipeline.runs import RunJob
 from app.pipeline.state import PipelineContext, PipelineState
 from app.tables import ContentRow, RunRow
+from app.video import renders
 
 
 class PipelineExecutor:
@@ -24,40 +25,44 @@ class PipelineExecutor:
         return JobHandler(self.run, on_failed=self.on_failed, on_cancelled=self.on_cancelled)
 
     async def run(self, payload: Payload) -> None:
-        run_id = uuid.UUID(payload["run_id"])
-        config = {"configurable": {"thread_id": str(run_id)}}
+        job = RunJob.from_payload(payload)
+        config = {"configurable": {"thread_id": str(job.run_id)}}
         snapshot = await self._graph.aget_state(config)
 
-        if needs_work(snapshot, payload["decision"]):
-            await runs.mark(run_id, "running")
+        if needs_work(snapshot, job.decision):
+            await runs.mark(job, "running")
             await self._graph.ainvoke(
-                await self._next_input(run_id, snapshot, payload["decision"]),
+                await self._next_input(job, snapshot),
                 config,
-                context=PipelineContext(run_id=run_id, llm=self._llm),
+                context=PipelineContext(run_id=job.run_id, llm=self._llm),
                 # Save each step before starting the next, so a crash repeats one step at most.
                 durability="sync",
             )
             snapshot = await self._graph.aget_state(config)
 
-        await runs.mark(run_id, "waiting" if snapshot.interrupts else "succeeded")
+        await runs.mark(job, "waiting" if snapshot.interrupts else "succeeded")
 
     async def _next_input(
-        self, run_id: uuid.UUID, snapshot: StateSnapshot, decision: dict[str, Any] | None
+        self, job: RunJob, snapshot: StateSnapshot
     ) -> PipelineState | Command | None:
         if snapshot.interrupts:
-            return Command(resume=decision)
+            return Command(resume=job.decision)
         if snapshot.next:
             return None  # continue with the step that was about to run
         async with SessionLocal() as session:
-            run = await session.get_one(RunRow, run_id)
+            run = await session.get_one(RunRow, job.run_id)
             content = await session.get_one(ContentRow, run.content_id)
             return {"exercise": content.exercise}
 
     async def on_failed(self, payload: Payload, reason: str) -> None:
-        await runs.mark(uuid.UUID(payload["run_id"]), "failed", reason)
+        job = RunJob.from_payload(payload)
+        await renders.abandon(job.run_id)
+        await runs.mark(job, "failed", reason)
 
     async def on_cancelled(self, payload: Payload, reason: str) -> None:
-        await runs.mark(uuid.UUID(payload["run_id"]), "cancelled")
+        job = RunJob.from_payload(payload)
+        await renders.abandon(job.run_id)
+        await runs.mark(job, "cancelled")
 
 
 def needs_work(snapshot: StateSnapshot, decision: dict[str, Any] | None) -> bool:

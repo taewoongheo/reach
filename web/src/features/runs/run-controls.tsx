@@ -7,25 +7,23 @@ export function RunControls({ run }: { run: RunDetail }) {
   const cancel = useCancelRun(run.id);
 
   if (run.status === "succeeded") return null;
-  if (run.status === "failed" || run.status === "cancelled")
-    return (
+  const stopped = run.status === "failed" || run.status === "cancelled";
+  const action = stopped ? retry : cancel;
+  return (
+    <>
       <Button
         variant="outline"
         size="sm"
-        disabled={retry.isPending}
-        onClick={() => retry.mutate(undefined)}
+        disabled={action.isPending}
+        onClick={() => action.mutate(undefined)}
       >
-        멈춘 단계부터 다시
+        {stopped ? "멈춘 단계부터 다시" : "중단"}
       </Button>
-    );
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      disabled={cancel.isPending}
-      onClick={() => cancel.mutate(undefined)}
-    >
-      중단
-    </Button>
+      {action.error && (
+        <p role="alert" className="text-destructive text-sm">
+          {action.error.message}
+        </p>
+      )}
+    </>
   );
 }

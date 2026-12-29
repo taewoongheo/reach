@@ -15,10 +15,13 @@ type StuckPoint = Schemas["StuckPoint"];
 /** Where a person approves the plan or sends it back. Shown while the run waits for that. */
 export function PlanReview({
   runId,
+  stepId,
   stuckPoints,
   chosen: current,
 }: {
   runId: string;
+  /** The waiting step this plan belongs to. */
+  stepId: string;
   stuckPoints: StuckPoint[];
   chosen: number;
 }) {
@@ -82,7 +85,9 @@ export function PlanReview({
       <div className="mt-4 flex items-center gap-2">
         <Button
           disabled={wantsChange || decide.isPending}
-          onClick={() => decide.mutate({ approved: true, chosen: current })}
+          onClick={() =>
+            decide.mutate({ step_id: stepId, approved: true, chosen: current })
+          }
         >
           승인하고 영상 만들기
         </Button>
@@ -91,6 +96,7 @@ export function PlanReview({
           disabled={!wantsChange || decide.isPending}
           onClick={() =>
             decide.mutate({
+              step_id: stepId,
               approved: false,
               chosen,
               feedback: feedback.trim() || null,

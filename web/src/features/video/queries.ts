@@ -34,8 +34,21 @@ export function useVideo(id: string) {
   });
 }
 
-/** The mp4 files of a video, newest first. */
-export function useRenders(videoId: string) {
+/**
+ * The video to start editing from: what the server has now, not what an earlier visit left in the
+ * cache. It is read once, because from then on the editor knows more than the server.
+ */
+export function useVideoToEdit(id: string) {
+  return useQuery({
+    queryKey: ["videos", id, "to-edit"],
+    queryFn: () => fetchVideo(id),
+    gcTime: 0,
+    staleTime: Infinity,
+  });
+}
+
+/** The mp4 files of a video, newest first. `expectMore` keeps asking until another one appears. */
+export function useRenders(videoId: string, expectMore = false) {
   return useQuery({
     queryKey: ["videos", videoId, "renders"],
     queryFn: () =>
@@ -43,7 +56,7 @@ export function useRenders(videoId: string) {
         api.GET("/videos/{id}/renders", { params: { path: { id: videoId } } }),
       ),
     refetchInterval: (query: Query<RenderView[]>) =>
-      isRendering(query.state.data?.[0]) && POLL_MS,
+      (expectMore || isRendering(query.state.data?.[0])) && POLL_MS,
   });
 }
 

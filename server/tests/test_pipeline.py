@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import suppress
 
 import pytest
 from sqlalchemy import func, select, update
@@ -9,7 +10,8 @@ from app.pipeline import runs
 from app.pipeline.checkpoints import open_checkpointer
 from app.pipeline.executor import PipelineExecutor
 from app.pipeline.graph import MAX_WRITES, build_graph
-from app.tables import JobRow
+from app.pipeline.runs import RunJob
+from app.tables import JobRow, RenderRow
 from app.video import renders
 from app.video.renderer import RenderError
 from tests.fakes import ScriptedModel, StuckModel, client
@@ -41,6 +43,12 @@ async def read(api, run_id: str) -> dict:
     return (await api.get(f"/runs/{run_id}")).json()
 
 
+async def decide(api, run_id: str, **decision):
+    """Decide about the plan that waits now, or about the one whose `step_id` is given."""
+    waiting_step = (await read(api, run_id))["steps"][-1]["id"]
+    return await api.post(f"/runs/{run_id}/decision", json={"step_id": waiting_step, **decision})
+
+
 async def work(model) -> None:
     """Do every waiting job with a new worker, as after a restart."""
     async with open_checkpointer() as checkpointer:
@@ -70,7 +78,7 @@ async def test_a_plan_waits_for_a_person_and_continues_in_another_process(api):
     assert run["steps"][-1]["status"] == "waiting"
     assert run["steps"][1]["model_use"]["output_tokens"] == 5
 
-    assert (await api.post(f"/runs/{run_id}/decision", json={"approved": True})).status_code == 202
+    assert (await decide(api, run_id, approved=True)).status_code == 202
     await work(ScriptedModel())
     run = await read(api, run_id)
     assert run["status"] == "succeeded"
@@ -89,7 +97,7 @@ async def test_a_plan_waits_for_a_person_and_continues_in_another_process(api):
 async def test_an_approved_plan_becomes_a_video_file(api):
     run_id = await start(api)
     await work(ScriptedModel(OPTIONS, GOOD))
-    await api.post(f"/runs/{run_id}/decision", json={"approved": True})
+    await decide(api, run_id, approved=True)
     await work(ScriptedModel())
 
     video_id = (await read(api, run_id))["video_id"]
@@ -97,6 +105,8 @@ async def test_an_approved_plan_becomes_a_video_file(api):
     assert (render["status"], render["version"], render["progress"]) == ("succeeded", 1, 1)
     file = await api.get(f"/renders/{render['id']}/file", headers={"range": "bytes=1-2"})
     assert (file.status_code, file.content) == (206, b"p4")
+    # Without this a link to the file would leave the page and play it instead.
+    assert file.headers["content-disposition"].startswith("attachment")
 
 
 async def test_rendering_again_after_a_failure_keeps_the_same_video(api, monkeypatch):
@@ -105,7 +115,7 @@ async def test_rendering_again_after_a_failure_keeps_the_same_video(api, monkeyp
 
     run_id = await start(api)
     await work(ScriptedModel(OPTIONS, GOOD))
-    await api.post(f"/runs/{run_id}/decision", json={"approved": True})
+    await decide(api, run_id, approved=True)
     monkeypatch.setattr(renders, "render_mp4", fail)
     await work(ScriptedModel())
     run = await read(api, run_id)
@@ -118,6 +128,73 @@ async def test_rendering_again_after_a_failure_keeps_the_same_video(api, monkeyp
     assert (again["status"], again["video_id"]) == ("succeeded", run["video_id"])
     results = (await api.get(f"/videos/{run['video_id']}/renders")).json()
     assert [render["status"] for render in results] == ["succeeded", "failed"]
+
+
+async def test_a_render_left_by_a_dead_worker_is_finished(api, session, monkeypatch):
+    run_id = await start(api)
+    await work(ScriptedModel(OPTIONS, GOOD))
+    await decide(api, run_id, approved=True)
+    await die_while_rendering(session, monkeypatch)
+
+    monkeypatch.setattr(renders, "render_mp4", pretend_to_render)
+    await work(ScriptedModel())
+    run = await read(api, run_id)
+    assert run["status"] == "succeeded"
+    [render] = (await api.get(f"/videos/{run['video_id']}/renders")).json()
+    assert render["status"] == "succeeded"
+
+
+async def test_cancelling_after_a_worker_died_closes_its_render(api, session, monkeypatch):
+    run_id = await start(api)
+    await work(ScriptedModel(OPTIONS, GOOD))
+    await decide(api, run_id, approved=True)
+    await die_while_rendering(session, monkeypatch)
+
+    await api.post(f"/runs/{run_id}/cancel")
+    await work(ScriptedModel())
+    run = await read(api, run_id)
+    assert run["status"] == "cancelled"
+    [render] = (await api.get(f"/videos/{run['video_id']}/renders")).json()
+    assert render["status"] == "cancelled"
+
+
+async def die_while_rendering(session, monkeypatch) -> None:
+    """Leave the tables as a worker does that is killed: nothing is recorded any more."""
+    rendering = asyncio.Event()
+
+    async def never_ends(*args) -> None:
+        rendering.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(renders, "render_mp4", never_ends)
+    async with open_checkpointer() as checkpointer:
+        working = asyncio.create_task(new_worker(checkpointer, ScriptedModel()).run_next())
+        await rendering.wait()
+        working.cancel()
+        with suppress(asyncio.CancelledError):
+            await working
+    await session.execute(update(RenderRow).values(status="running", finished_at=None))
+    await let_lease_run_out(session)
+
+
+async def let_lease_run_out(session) -> None:
+    last_job = select(JobRow.id).order_by(JobRow.created_at.desc()).limit(1).scalar_subquery()
+    await session.execute(
+        update(JobRow)
+        .where(JobRow.id == last_job)
+        .values(status="running", locked_until=func.now() - queue.LEASE)
+    )
+    await session.commit()
+
+
+async def test_a_job_that_is_late_does_not_change_a_run_that_moved_on(api, session):
+    run_id = await start(api)
+    old_job = await session.scalar(select(JobRow))
+    await work(ScriptedModel(OPTIONS, GOOD))
+    await decide(api, run_id, approved=True)
+
+    await runs.mark(RunJob.from_payload(old_job.payload), "waiting")
+    assert (await read(api, run_id))["status"] == "queued"
 
 
 async def test_a_broken_rule_goes_back_to_the_model(api):
@@ -143,8 +220,7 @@ async def test_a_plan_that_stays_broken_still_reaches_a_person(api):
 async def test_sending_a_plan_back_writes_it_again(api):
     run_id = await start(api)
     await work(ScriptedModel(OPTIONS, GOOD))
-    decision = {"approved": False, "chosen": 0, "feedback": "비유를 바꿔 줘"}
-    await api.post(f"/runs/{run_id}/decision", json=decision)
+    await decide(api, run_id, approved=False, chosen=0, feedback="비유를 바꿔 줘")
     model = ScriptedModel(GOOD)
     await work(model)
 
@@ -155,38 +231,45 @@ async def test_sending_a_plan_back_writes_it_again(api):
 async def test_another_stuck_point_starts_from_an_empty_page(api):
     run_id = await start(api)
     await work(ScriptedModel(OPTIONS, GOOD))
-    await api.post(f"/runs/{run_id}/decision", json={"approved": False, "chosen": 2})
+    await decide(api, run_id, approved=False, chosen=2, feedback="더 짧게")
     model = ScriptedModel(GOOD)
     await work(model)
 
     assert (await read(api, run_id))["chosen"] == 2
     assert "무섭다" in model.prompts[0]
+    assert "더 짧게" in model.prompts[0]
     assert "앞서 쓴 기획안" not in model.prompts[0]
 
 
 async def test_only_the_first_of_two_decisions_counts(api):
     run_id = await start(api)
     await work(ScriptedModel(OPTIONS, GOOD))
-    answers = await asyncio.gather(
-        *(api.post(f"/runs/{run_id}/decision", json={"approved": True}) for _ in range(2))
-    )
+    answers = await asyncio.gather(*(decide(api, run_id, approved=True) for _ in range(2)))
     assert sorted(answer.status_code for answer in answers) == [202, 409]
+
+
+async def test_a_decision_counts_only_for_the_plan_it_was_made_on(api):
+    run_id = await start(api)
+    await work(ScriptedModel(OPTIONS, GOOD))
+    first_plan = (await read(api, run_id))["steps"][-1]["id"]
+    await decide(api, run_id, approved=False, feedback="다시")
+    await work(ScriptedModel(GOOD))
+
+    # Another tab still shows the first plan.
+    answer = await decide(api, run_id, approved=True, step_id=first_plan)
+    assert answer.status_code == 409
+    assert (await read(api, run_id))["status"] == "waiting"
+    assert (await decide(api, run_id, approved=True)).status_code == 202
 
 
 async def test_a_used_decision_is_not_taken_for_the_next_plan(api, session):
     run_id = await start(api)
     await work(ScriptedModel(OPTIONS, GOOD))
-    await api.post(f"/runs/{run_id}/decision", json={"approved": False, "feedback": "다시"})
+    await decide(api, run_id, approved=False, feedback="다시")
     await work(ScriptedModel(GOOD))
 
     # The worker died after the graph moved on but before the job was marked as done.
-    last_job = select(JobRow.id).order_by(JobRow.created_at.desc()).limit(1).scalar_subquery()
-    await session.execute(
-        update(JobRow)
-        .where(JobRow.id == last_job)
-        .values(status="running", locked_until=func.now() - queue.LEASE)
-    )
-    await session.commit()
+    await let_lease_run_out(session)
     await work(ScriptedModel())  # asking the model again would fail: it has no answers
 
     assert (await read(api, run_id))["status"] == "waiting"
@@ -230,7 +313,7 @@ async def test_a_cancelled_plan_can_be_taken_up_again(api):
     await api.post(f"/runs/{run_id}/retry")
     await work(ScriptedModel())
     assert (await read(api, run_id))["status"] == "waiting"
-    assert (await api.post(f"/runs/{run_id}/decision", json={"approved": True})).status_code == 202
+    assert (await decide(api, run_id, approved=True)).status_code == 202
 
 
 async def test_a_queued_run_is_cancelled_without_a_worker(api):

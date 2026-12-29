@@ -1,4 +1,6 @@
 import {
+  keepPreviousData,
+  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -8,6 +10,7 @@ import {
 import { api, unwrap, type Schemas } from "@/lib/api-client";
 
 export type RunSummary = Schemas["RunSummary"];
+export type RunRecord = Schemas["RunRecord"];
 export type RunDetail = Schemas["RunDetail"];
 export type RunStatus = RunSummary["status"];
 export type StepView = Schemas["StepView"];
@@ -15,6 +18,7 @@ export type StepStatus = StepView["status"];
 export type Decision = Schemas["Decision"];
 
 const POLL_MS = 1000;
+const HISTORY_PAGE = 30;
 
 export function isWorking(status: RunStatus) {
   return status === "queued" || status === "running";
@@ -24,8 +28,28 @@ export function useRuns() {
   return useQuery({
     queryKey: ["runs"],
     queryFn: () => unwrap(api.GET("/runs")),
-    refetchInterval: (query: Query<RunSummary[]>) =>
+    refetchInterval: (query: Query<RunRecord[]>) =>
       query.state.data?.some((run) => isWorking(run.status)) && POLL_MS,
+  });
+}
+
+export function useRunHistory(filter: {
+  exercise: string;
+  status: RunStatus | undefined;
+}) {
+  return useInfiniteQuery({
+    queryKey: ["runs", "history", filter],
+    queryFn: ({ pageParam: before }) =>
+      unwrap(
+        api.GET("/runs", {
+          params: { query: { ...filter, before, limit: HISTORY_PAGE } },
+        }),
+      ),
+    initialPageParam: undefined as string | undefined,
+    // A page that isn't full is the last one.
+    getNextPageParam: (page) =>
+      page.length === HISTORY_PAGE ? page[page.length - 1].id : undefined,
+    placeholderData: keepPreviousData,
   });
 }
 

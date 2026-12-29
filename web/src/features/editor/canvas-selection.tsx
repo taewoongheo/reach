@@ -147,6 +147,7 @@ function snapAxis(
   return null;
 }
 
+/** Make a layer as large as the drag of its bottom right corner says. The top left one stays. */
 function resized(layer: Layer, dx: number, dy: number, free: boolean): Layer {
   // The layer may be turned, so measure the drag along its own sides.
   const angle = (layer.rotation * Math.PI) / 180;
@@ -156,11 +157,11 @@ function resized(layer: Layer, dx: number, dy: number, free: boolean): Layer {
   const keepsRatio =
     !free && (layer.kind === "video" || layer.kind === "image");
   if (!keepsRatio)
-    return {
-      ...layer,
-      width: clamp(Math.round(layer.width + wider), 1, MAX_LENGTH),
-      height: clamp(Math.round(layer.height + taller), 1, MAX_LENGTH),
-    };
+    return withSize(
+      layer,
+      clamp(Math.round(layer.width + wider), 1, MAX_LENGTH),
+      clamp(Math.round(layer.height + taller), 1, MAX_LENGTH),
+    );
 
   const growth = [wider / layer.width, taller / layer.height];
   const factor = clamp(
@@ -168,9 +169,26 @@ function resized(layer: Layer, dx: number, dy: number, free: boolean): Layer {
     1 / Math.min(layer.width, layer.height),
     MAX_LENGTH / Math.max(layer.width, layer.height),
   );
+  return withSize(
+    layer,
+    Math.max(1, Math.round(layer.width * factor)),
+    Math.max(1, Math.round(layer.height * factor)),
+  );
+}
+
+function withSize(layer: Layer, width: number, height: number): Layer {
+  // A layer turns around its middle, and a new size moves the middle. Without a turn the two
+  // halves below are equal and nothing moves.
+  const angle = (layer.rotation * Math.PI) / 180;
+  const right = (width - layer.width) / 2;
+  const down = (height - layer.height) / 2;
+  const x = right * Math.cos(angle) - down * Math.sin(angle) - right;
+  const y = right * Math.sin(angle) + down * Math.cos(angle) - down;
   return {
     ...layer,
-    width: Math.max(1, Math.round(layer.width * factor)),
-    height: Math.max(1, Math.round(layer.height * factor)),
+    width,
+    height,
+    x: clamp(Math.round(layer.x + x), -MAX_LENGTH, MAX_LENGTH),
+    y: clamp(Math.round(layer.y + y), -MAX_LENGTH, MAX_LENGTH),
   };
 }

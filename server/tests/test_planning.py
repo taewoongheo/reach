@@ -1,7 +1,8 @@
 import pytest
+from pydantic import TypeAdapter, ValidationError
 
 from app.planning.rules import check_plan
-from app.planning.schema import PlanDraft
+from app.planning.schema import Exercise, PlanDraft
 from app.planning.template import build_plan, payoff
 from tests.planning_samples import DEADLIFT
 
@@ -38,6 +39,7 @@ def test_the_reference_episode_follows_every_rule():
         ("day6_learning", {"line": "They can tighten first."}),
         ("day6_learning", {"camera_angle": "back"}),
         ("day10_feeling", {"line": "You feel the weight of the bar in your legs."}),
+        ("day10_feeling", {"line": "You feel the weight pull backward through your legs."}),
     ],
 )
 def test_each_rule_names_the_scene_that_breaks_it(slot, values):
@@ -55,7 +57,20 @@ def test_glutes_must_not_be_painted():
         (["legs", "back"], "Your legs and back finally get to work."),
         (["legs"], "Your legs finally get to work."),
         (["back"], "Your back finally gets to work."),
+        (["feet"], "Your feet finally get to work."),
     ],
 )
 def test_the_payoff_agrees_with_its_subject(body_parts, line):
     assert payoff(body_parts, "").line == line
+
+
+@pytest.mark.parametrize("name", ["deadlift", "Single-leg  Romanian deadlift ", "a b c d e f g h"])
+def test_an_exercise_name_goes_into_the_hook(name):
+    exercise = TypeAdapter(Exercise).validate_python(name)
+    assert check_plan(build_plan(exercise, DEADLIFT)) == []
+
+
+@pytest.mark.parametrize("name", ["데드리프트", "push-up!", "a b c d e f g h i", ""])
+def test_an_exercise_name_that_cannot_be_said_in_the_hook_is_refused(name):
+    with pytest.raises(ValidationError):
+        TypeAdapter(Exercise).validate_python(name)

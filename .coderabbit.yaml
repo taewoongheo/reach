@@ -43,6 +43,18 @@ reviews:
       instructions: >-
         The edited video as JSON, saved with optimistic locking and an undo history, and rendered
         by a Node program. Check for lost edits, and for renders or processes left behind.
+    - path: "server/app/assistant/**"
+      instructions: >-
+        Claude edits one video through MCP tools, in a CLI process started per request. Check that
+        a token reaches only its own draft, that text inside the video can't act as instructions
+        with more reach than the tools, and that stopping leaves no process and no saved change.
+    - path: "server/app/assets/**"
+      instructions: >-
+        File uploads from the browser. Check path handling, size limits, and trust in the file type.
+    - path: "server/app/contents/**"
+      instructions: >-
+        The calendar: planned and published days, and results typed in by hand. Check that a field
+        that wasn't sent stays as it is, and that deleting can't take the history of runs with it.
     - path: "server/app/slideshow/**"
       instructions: >-
         The slide document schema is specified in docs/slide-document.md. Flag changes that

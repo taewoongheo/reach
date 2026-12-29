@@ -1,9 +1,11 @@
 """Uploaded files: where they are kept and what is inside them."""
 
+import asyncio
 import json
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from fastapi import UploadFile
 
@@ -27,6 +29,14 @@ KINDS: dict[str, AssetKind] = {
     "audio/x-m4a": "audio",
     "audio/wav": "audio",
     "audio/x-wav": "audio",
+}
+
+# The names ffprobe has for the insides of these files.
+MP4 = "mov,mp4,m4a,3gp,3g2,mj2"
+FORMATS: dict[AssetKind, set[str]] = {
+    "image": {"png_pipe", "jpeg_pipe", "webp_pipe"},
+    "video": {MP4, "matroska,webm"},
+    "audio": {MP4, "mp3", "wav"},
 }
 
 
@@ -68,26 +78,40 @@ async def _write(upload: UploadFile, path: Path) -> None:
             size += len(chunk)
             if size > MAX_BYTES:
                 raise BadFile("파일이 500MB를 넘습니다")
-            file.write(chunk)
+            # In a thread, because a slow disk would stop every other request meanwhile.
+            await asyncio.to_thread(file.write, chunk)
 
 
 async def inspect(path: Path, kind: AssetKind) -> MediaInfo:
     """Ask ffprobe, because the type the browser sent is only a guess from the file's name."""
-    command = ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(path)]
+    stream_type = "audio" if kind == "audio" else "video"
+    command = [
+        *("ffprobe", "-v", "error", "-of", "json"),
+        *("-select_streams", f"{stream_type[0]}:0", "-show_streams", "-show_format"),
+        # Only the first frame says how a photo from a phone is turned.
+        *("-show_frames", "-read_intervals", "%+#1"),
+        str(path),
+    ]
     result = await run_process(command, timeout=30)
     if result.exit_code != 0:
         raise BadFile("읽을 수 없는 파일입니다")
     found = json.loads(result.stdout)
 
-    stream_type = "audio" if kind == "audio" else "video"
-    streams = [s for s in found.get("streams", []) if s.get("codec_type") == stream_type]
-    if not streams:
+    if found["format"]["format_name"] not in FORMATS[kind]:
+        raise BadFile("파일의 내용이 확장자와 다릅니다")
+    if not found.get("streams"):
         raise BadFile("파일 안에 재생할 내용이 없습니다")
-    duration = found.get("format", {}).get("duration")
+    [stream] = found["streams"]
+    duration = found["format"].get("duration")
     if kind != "image" and duration is None:
         raise BadFile("길이를 알 수 없는 파일입니다")
-    return MediaInfo(
-        width=streams[0].get("width"),
-        height=streams[0].get("height"),
-        duration_seconds=None if kind == "image" else float(duration),
-    )
+    width, height = stream.get("width"), stream.get("height")
+    if is_on_its_side(found.get("frames", [])):
+        width, height = height, width
+    return MediaInfo(width, height, None if kind == "image" else float(duration))
+
+
+def is_on_its_side(frames: list[dict[str, Any]]) -> bool:
+    """Phones store an upright picture lying down, with a note that says how to turn it."""
+    notes = [note for frame in frames for note in frame.get("side_data_list", [])]
+    return any(note.get("rotation", 0) % 180 == 90 for note in notes)

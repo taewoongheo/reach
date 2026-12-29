@@ -32,8 +32,9 @@ export function NewRunForm() {
           value={exercise}
           onChange={(event) => setExercise(event.target.value)}
           placeholder="운동 이름 (영어). 예: hip thrust"
-          pattern="[A-Za-z][A-Za-z \-]*"
-          title="영어로 적어 주세요. 대사에 그대로 들어갑니다."
+          // The same as in server/app/planning/schema.py
+          pattern="[A-Za-z][A-Za-z\-]*( +[A-Za-z\-]+){0,7} *"
+          title="영어로 여덟 단어까지. 대사에 그대로 들어갑니다."
           maxLength={60}
           required
         />

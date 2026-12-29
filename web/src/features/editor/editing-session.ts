@@ -9,7 +9,7 @@ export type SessionState = {
   document: VideoDocument;
   /** What the server has. Its document is the same object once everything is saved. */
   saved: Video;
-  /** An undo, a redo, or a reload is about to replace the document. */
+  /** An undo, a redo, a reload, or the assistant is about to replace the document. */
   replacing: boolean;
   problem: { message: string; conflict: boolean } | null;
 };
@@ -23,6 +23,7 @@ export class EditingSession {
   #listeners = new Set<() => void>();
   #timer: ReturnType<typeof setTimeout> | undefined;
   #lastCall: Promise<unknown> = Promise.resolve();
+  #replacements = 0;
 
   constructor(video: Video) {
     this.#state = {
@@ -47,17 +48,27 @@ export class EditingSession {
   }
 
   edit(change: (document: VideoDocument) => VideoDocument) {
+    if (this.#state.replacing) {
+      // An upload can end while the assistant works. What it adds belongs on the new document.
+      void this.#lastCall.then(() => this.edit(change));
+      return;
+    }
     this.#set({ document: change(this.#state.document) });
     clearTimeout(this.#timer);
     // Saving again can't resolve a conflict. The user has to choose first.
     if (!this.#state.problem?.conflict)
-      this.#timer = setTimeout(() => this.flush(), SAVE_AFTER_MS);
+      this.#timer = setTimeout(
+        () => this.#call(() => this.#save()),
+        SAVE_AFTER_MS,
+      );
   }
 
-  /** Save now. Returns whether the server has everything. */
-  flush() {
+  /** Save now. Returns whether the server has everything, also what was changed meanwhile. */
+  async flush() {
     clearTimeout(this.#timer);
-    return this.#call(() => this.#save());
+    while (await this.#call(() => this.#save()))
+      if (!this.hasUnsavedChanges) return true;
+    return false;
   }
 
   undo() {
@@ -80,13 +91,25 @@ export class EditingSession {
     return this.#replace(() => fetchVideo(this.#state.saved.id));
   }
 
+  /** Let something else change the saved video, and then show what it made. */
+  handOver(work: (version: number) => Promise<void>) {
+    return this.#replace(async () => {
+      await this.#save();
+      await work(this.#state.saved.version);
+      return fetchVideo(this.#state.saved.id);
+    });
+  }
+
   async #replace(fetchNext: () => Promise<Video>) {
+    this.#replacements += 1;
     this.#set({ replacing: true });
     const succeeded = await this.#call(async () => {
       const video = await fetchNext();
       this.#set({ document: video.document, saved: video });
     });
-    this.#set({ replacing: false });
+    this.#replacements -= 1;
+    // Another one may be waiting, such as after two quick clicks on undo.
+    this.#set({ replacing: this.#replacements > 0 });
     return succeeded;
   }
 

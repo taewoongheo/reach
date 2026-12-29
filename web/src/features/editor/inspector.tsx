@@ -7,7 +7,14 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Layer, LayerOf } from "@/features/video/document";
 
 import { useEditor } from "./editor-context";
-import { addLayer, copyLayer, moveInTime, removeLayer, trimEnd } from "./edits";
+import {
+  addLayer,
+  copyLayer,
+  isFull,
+  moveInTime,
+  removeLayer,
+  trimEnd,
+} from "./edits";
 import { ColorField, Field, NumberField, SelectField } from "./fields";
 
 const MAX_LENGTH = 7680;
@@ -46,7 +53,7 @@ function VideoSettings() {
 }
 
 function LayerSettings({ layer }: { layer: Layer }) {
-  const { session, select, updateLayer } = useEditor();
+  const { document, session, select, updateLayer } = useEditor();
   return (
     <>
       <Group title="요소">
@@ -69,6 +76,7 @@ function LayerSettings({ layer }: { layer: Layer }) {
           <Button
             variant="outline"
             size="sm"
+            disabled={isFull(document)}
             onClick={() => {
               const copy = copyLayer(layer);
               session.edit((document) => addLayer(document, copy));
@@ -255,6 +263,10 @@ function ImageSettings({ layer }: { layer: LayerOf<"image"> }) {
 
 function MediaSettings({ layer }: { layer: LayerOf<"video" | "audio"> }) {
   const { document, updateLayer } = useEditor();
+  // A layer that loops can be longer than its file, so it may start at any frame of it.
+  const lastStart = layer.loop
+    ? layer.source_frames - 1
+    : layer.source_frames - layer.duration;
   return (
     <Group title={layer.kind === "video" ? "영상 파일" : "소리 파일"}>
       <Pair>
@@ -271,7 +283,7 @@ function MediaSettings({ layer }: { layer: LayerOf<"video" | "audio"> }) {
           label="파일에서 시작 (초)"
           value={layer.trim_start / document.fps}
           min={0}
-          max={(layer.source_frames - layer.duration) / document.fps}
+          max={lastStart / document.fps}
           step={0.1}
           onChange={(seconds) =>
             updateLayer({

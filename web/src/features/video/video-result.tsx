@@ -15,15 +15,26 @@ import {
 } from "./queries";
 
 /** The newest finished mp4 of a video, and whether it is still up to date. */
-export function VideoResult({ videoId }: { videoId: string }) {
-  const { data: video } = useVideo(videoId);
-  const { data: renders } = useRenders(videoId);
+export function VideoResult({
+  videoId,
+  runIsWorking,
+}: {
+  videoId: string;
+  /** Then the run is about to make an mp4 itself. */
+  runIsWorking: boolean;
+}) {
+  const { data: video, error: videoError } = useVideo(videoId);
+  const { data: renders, error: rendersError } = useRenders(
+    videoId,
+    runIsWorking,
+  );
   const createRender = useCreateRender(videoId);
-  if (!video || !renders) return null;
 
-  const [latest] = renders;
-  const finished = renders.find(({ status }) => status === "succeeded");
-  const outdated = latest?.version !== video.version;
+  const latest = renders?.[0];
+  const finished = renders?.find(({ status }) => status === "succeeded");
+  const outdated = video && finished && finished.version !== video.version;
+  const error =
+    createRender.error || (!video && videoError) || (!renders && rendersError);
 
   return (
     <section
@@ -46,7 +57,7 @@ export function VideoResult({ videoId }: { videoId: string }) {
         {latest && <RenderState render={latest} />}
         {outdated && !isRendering(latest) && (
           <p className="text-amber-700">
-            마지막으로 만든 뒤에 편집본이 바뀌었습니다.
+            이 파일을 만든 뒤에 편집본이 바뀌었습니다.
           </p>
         )}
         <div className="flex gap-2">
@@ -60,7 +71,12 @@ export function VideoResult({ videoId }: { videoId: string }) {
           <Button
             variant="outline"
             size="sm"
-            disabled={isRendering(latest) || createRender.isPending}
+            disabled={
+              !renders ||
+              runIsWorking ||
+              isRendering(latest) ||
+              createRender.isPending
+            }
             onClick={() => createRender.mutate()}
           >
             다시 만들기
@@ -70,15 +86,15 @@ export function VideoResult({ videoId }: { videoId: string }) {
               variant="outline"
               size="sm"
               nativeButton={false}
-              render={<a href={renderFileUrl(finished)} download />}
+              render={<a href={renderFileUrl(finished)} />}
             >
               내려받기
             </Button>
           )}
         </div>
-        {createRender.error && (
+        {error && (
           <p role="alert" className="text-destructive">
-            {createRender.error.message}
+            {error.message}
           </p>
         )}
       </div>
@@ -112,6 +128,8 @@ function RenderState({ render }: { render: RenderView }) {
         {render.error}
       </p>
     );
+  if (render.status === "cancelled")
+    return <p className="text-muted-foreground">만들다가 멈췄습니다.</p>;
   return (
     <p className="text-muted-foreground">
       편집본 {render.version}판 · {formatDateTime(render.created_at)}

@@ -2,10 +2,10 @@
 
 import uuid
 from pathlib import Path
-from string import Template
 
 from app.config import settings
 from app.llm.client import LLMClient
+from app.llm.prompts import load_prompt
 from app.planning.schema import PlanDraft, StuckPoint, StuckPointOptions, Violation
 
 PROMPTS = Path(__file__).parent / "prompts"
@@ -18,8 +18,8 @@ async def suggest_stuck_points(
         StuckPointOptions,
         purpose="suggest_stuck_points",
         model=settings.planner_model,
-        system=load_prompt("system"),
-        prompt=load_prompt("suggest_stuck_points", exercise=exercise),
+        system=load_prompt(PROMPTS / "system.md"),
+        prompt=load_prompt(PROMPTS / "suggest_stuck_points.md", exercise=exercise),
         step_id=step_id,
     )
 
@@ -34,33 +34,31 @@ async def write_draft(
     feedback: str | None = None,
     step_id: uuid.UUID | None = None,
 ) -> PlanDraft:
-    """Write a plan, or fix `previous` when there is something to fix."""
+    """Write a plan, or fix `previous` when there is something to fix.
+
+    Feedback can also come without a previous draft, when the person chose another stuck point.
+    """
     prompt = load_prompt(
-        "write_plan",
+        PROMPTS / "write_plan.md",
         exercise=exercise,
         title=stuck_point.title,
         beginner_words=stuck_point.beginner_words,
         cue=stuck_point.cue,
     )
-    problems = [f"- {v.slot or '전체'}: {v.message}" for v in violations or []]
     if feedback:
-        problems.append(f"- 검토한 사람의 말: {feedback}")
-    if previous and problems:
+        prompt += load_prompt(PROMPTS / "feedback.md", feedback=feedback)
+    if previous and (violations or feedback):
+        problems = [f"- {v.slot or '전체'}: {v.message}" for v in violations or []]
         prompt += load_prompt(
-            "revise_plan",
+            PROMPTS / "revise_plan.md",
             draft=previous.model_dump_json(indent=2),
-            problems="\n".join(problems),
+            problems="\n".join(problems) or "규칙에 어긋난 곳은 없다.",
         )
     return await llm.ask(
         PlanDraft,
         purpose="write_plan",
         model=settings.planner_model,
-        system=load_prompt("system"),
+        system=load_prompt(PROMPTS / "system.md"),
         prompt=prompt,
         step_id=step_id,
     )
-
-
-def load_prompt(name: str, **values: str) -> str:
-    # Read on every call, so an edited prompt takes effect without a restart.
-    return Template((PROMPTS / f"{name}.md").read_text()).substitute(values)
