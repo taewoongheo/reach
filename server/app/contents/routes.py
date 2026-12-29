@@ -1,77 +1,26 @@
 import uuid
-from datetime import UTC, date, datetime
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, HttpUrl
 from sqlalchemy import Select, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.contents.schema import Content, ContentChanges, ContentRun, NewContent, NewPosts
 from app.db import SessionDep
 from app.pipeline import runs
-from app.planning.schema import Exercise
-from app.tables import ContentRow, RunStatus
+from app.tables import ContentRow, PostRow
 
 router = APIRouter(prefix="/contents", tags=["contents"])
 
-METRICS = {"views", "likes", "comments", "shares", "saves"}
-
-# PostgreSQL's integer ends here. A larger number is a typo, and should be a 422 and not a crash.
-Count = Annotated[int, Field(ge=0, le=2_147_483_647)]
-
-
-def check_web_address(value: str) -> str:
-    """Only http and https. A `javascript:` address would run as code when someone clicks it."""
-    return str(HttpUrl(value))
-
-
-WebAddress = Annotated[str, AfterValidator(check_web_address)]
-
-
-class NewContent(BaseModel):
-    exercise: Exercise
-    scheduled_on: date | None = None
-
-
-class ContentChanges(BaseModel):
-    """Only the fields that are sent change. Sending null empties a field."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    scheduled_on: date | None = None
-    published_on: date | None = None
-    published_url: WebAddress | None = None
-    views: Count | None = None
-    likes: Count | None = None
-    comments: Count | None = None
-    shares: Count | None = None
-    saves: Count | None = None
-
-
-class ContentRun(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: uuid.UUID
-    status: RunStatus
-    created_at: datetime
-
-
-class Content(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: uuid.UUID
-    exercise: str
-    scheduled_on: date | None
-    published_on: date | None
-    published_url: str | None
-    views: int | None
-    likes: int | None
-    comments: int | None
-    shares: int | None
-    saves: int | None
-    measured_at: datetime | None
-    runs: list[ContentRun]
+first_posted_on = (
+    select(func.min(PostRow.published_on))
+    .where(PostRow.content_id == ContentRow.id)
+    .scalar_subquery()
+)
+day_on_calendar = func.coalesce(first_posted_on, ContentRow.scheduled_on)
 
 
 async def load_content(id: uuid.UUID, session: SessionDep) -> ContentRow:
@@ -88,8 +37,11 @@ ContentDep = Annotated[ContentRow, Depends(load_content)]
 @router.get("")
 async def list_contents(start: date, end: date, session: SessionDep) -> list[Content]:
     """What is on the calendar from `start` to `end`, both included."""
-    day = func.coalesce(ContentRow.published_on, ContentRow.scheduled_on)
-    query = select(ContentRow).where(day.between(start, end)).order_by(day, ContentRow.created_at)
+    query = (
+        select(ContentRow)
+        .where(day_on_calendar.between(start, end))
+        .order_by(day_on_calendar, ContentRow.created_at)
+    )
     return await read(session, query)
 
 
@@ -98,7 +50,7 @@ async def list_undated_contents(session: SessionDep) -> list[Content]:
     """The newest contents that have no place on the calendar yet."""
     query = (
         select(ContentRow)
-        .where(ContentRow.published_on.is_(None), ContentRow.scheduled_on.is_(None))
+        .where(day_on_calendar.is_(None))
         .order_by(ContentRow.created_at.desc())
         .limit(50)
     )
@@ -115,15 +67,7 @@ async def create_content(body: NewContent, session: SessionDep) -> Content:
 
 @router.patch("/{id}")
 async def change_content(body: ContentChanges, content: ContentDep, session: SessionDep) -> Content:
-    changes = body.model_dump(exclude_unset=True)
-    for name, value in changes.items():
-        setattr(content, name, value)
-
-    is_measured = any(getattr(content, name) is not None for name in METRICS)
-    if METRICS & changes.keys():
-        content.measured_at = datetime.now(UTC) if is_measured else None
-    if (is_measured or content.published_url) and content.published_on is None:
-        raise HTTPException(status_code=422, detail="주소나 성과를 적으려면 게시한 날이 필요합니다")
+    content.scheduled_on = body.scheduled_on
     await session.commit()
     return await read_one(session, content.id)
 
@@ -133,6 +77,8 @@ async def delete_content(content: ContentDep, session: SessionDep) -> None:
     """Take back a content that was added by mistake. One with work in it stays."""
     if await runs.exist_for(session, content.id):
         raise HTTPException(status_code=409, detail="제작 기록이 있는 콘텐츠는 지울 수 없습니다")
+    if await session.scalar(select(PostRow.id).where(PostRow.content_id == content.id).limit(1)):
+        raise HTTPException(status_code=409, detail="게시한 콘텐츠는 지울 수 없습니다")
     await session.delete(content)
     await session.commit()
 
@@ -147,9 +93,22 @@ async def start_run(content: ContentDep, session: SessionDep) -> ContentRun:
     return ContentRun.model_validate(run)
 
 
+@router.post("/{id}/posts", status_code=201)
+async def add_posts(body: NewPosts, content: ContentDep, session: SessionDep) -> Content:
+    """Write down where a content was posted. From then on it is no longer in production."""
+    for link in body.links:
+        session.add(PostRow(content_id=content.id, published_on=body.published_on, **dict(link)))
+    try:
+        await session.commit()
+    except IntegrityError as error:
+        raise HTTPException(status_code=409, detail="이미 등록한 플랫폼입니다") from error
+    return await read_one(session, content.id)
+
+
 async def read(session: AsyncSession, query: Select[tuple[ContentRow]]) -> list[Content]:
-    # One more query brings the runs of all contents, instead of one query per content.
-    rows = await session.scalars(query.options(selectinload(ContentRow.runs)))
+    # Two more queries bring the runs and posts of all contents, instead of two per content.
+    together = (selectinload(ContentRow.runs), selectinload(ContentRow.posts))
+    rows = await session.scalars(query.options(*together))
     return [Content.model_validate(row) for row in rows]
 
 

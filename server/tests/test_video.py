@@ -2,11 +2,14 @@ import asyncio
 import json
 import subprocess
 import uuid
+from itertools import pairwise
 
 import pytest
 from pydantic import ValidationError
 
 from app.planning.template import build_plan
+from app.production import narration
+from app.production.shots import Shot
 from app.tables import AssetRow
 from app.video import renders, store
 from app.video.assemble import FPS, assemble
@@ -94,19 +97,86 @@ def test_a_video_layer_cannot_outlast_its_file():
         VideoLayer(name="a", duration=60, trim_start=10, **file)
 
 
+def first_edit(pictures=None, files=None, shots=None, voice=None) -> VideoDocument:
+    plan = build_plan("deadlift", DEADLIFT)
+    voice = voice or narration.estimate(narration.write_script(plan))
+    return assemble(plan, voice, shots or {}, pictures or {}, files or {})
+
+
 def test_the_first_edit_has_every_scene_and_card_without_gaps():
-    result = assemble(build_plan("deadlift", DEADLIFT))
+    result = first_edit()
     captions = [layer for layer in result.layers if layer.name.endswith(" caption")]
-    cards = [layer for layer in result.layers if layer.name.startswith("Day ")]
+    cards = [layer for layer in result.layers if layer.name.endswith(" card")]
     assert len(captions) == 11
-    assert [layer.text for layer in cards] == ["Day One", "Day Three", "Day Six", "Day Ten"]
+    assert [layer.text for layer in cards] == ["Day\nOne", "Day\nThree", "Day\nSix", "Day\nTen"]
 
     timeline = sorted([*captions, *cards], key=lambda layer: layer.start)
     assert timeline[0].start == 0
-    for before, after in zip(timeline, timeline[1:], strict=False):
+    for before, after in pairwise(timeline):
         assert before.end == after.start
     # The published deadlift episode, with the same lines, is 34.8 seconds long.
     assert 32 < result.duration / FPS < 37
+
+
+def test_captions_show_each_word_when_it_is_said():
+    result = first_edit()
+    [hook] = [layer for layer in result.layers if layer.name == "hook caption"]
+    # Six words, 3.1 a second.
+    assert hook.word_starts == [0, 10, 19, 29, 39, 48]
+    assert all(
+        len(layer.word_starts) == len(layer.text.split()) and layer.word_starts[0] == 0
+        for layer in result.layers
+        if layer.name.endswith(" caption")
+    )
+
+
+def test_pictures_and_voice_are_put_in_their_place():
+    def file(kind, width=None, height=None, seconds=None) -> AssetRow:
+        return AssetRow(
+            id=uuid.uuid4(), kind=kind, width=width, height=height, duration_seconds=seconds
+        )
+
+    def shot(*cut_edges) -> Shot:
+        return Shot(form="image", prompt="", ratio="1:1", cut_edges=cut_edges)
+
+    pictures = {
+        "hook": file("video", 720, 960, 1),
+        "day1_problem": file("image", 1600, 1600),
+        "day1_cue": file("image", 1600, 1600),
+        "day6_muscle": file("image", 1600, 1600),
+        "day6_learning": file("video", 720, 720, 4),
+        "cta_start": file("image", 1080, 1920),
+    }
+    shots = {
+        "day1_cue": shot("bottom"),
+        "day6_muscle": shot("top", "bottom", "left", "right"),
+        "day6_learning": shot("top"),
+    }
+    sound = file("audio", seconds=30)
+    script = narration.write_script(build_plan("deadlift", DEADLIFT))
+    voice = narration.estimate(script).model_copy(update={"asset_id": sound.id})
+    # A voice always begins with a moment of silence.
+    voice.lines[0].word_starts[0] = 0.1
+    result = first_edit(
+        {slot: asset.id for slot, asset in pictures.items()},
+        {asset.id: asset for asset in [*pictures.values(), sound]},
+        shots,
+        voice,
+    )
+    layers = {layer.name: layer for layer in result.layers}
+
+    assert (layers["hook"].start, layers["hook caption"].word_starts[0]) == (0, 3)
+    # One second of film for a scene of about two.
+    assert (layers["hook"].loop, layers["hook"].width, layers["hook"].height) == (True, 1080, 1440)
+    assert not layers["day6_learning"].loop
+    assert layers["day1_problem"].y + layers["day1_problem"].height / 2 == 1080
+    # Where the body is cut, the picture touches the edge of the screen.
+    assert layers["day1_cue"].y + layers["day1_cue"].height == result.height
+    assert layers["day6_learning"].y == 0
+    assert layers["day6_learning caption"].y > 1300
+    for name in ("day6_muscle", "cta_start"):
+        assert (layers[name].width, layers[name].height, layers[name].fit) == (1080, 1920, "cover")
+    assert layers["voice"].duration == 30 * FPS
 
 
 def small_document() -> VideoDocument:

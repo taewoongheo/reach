@@ -3,39 +3,35 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 from langgraph.graph import END, START
-from pydantic import BaseModel, Field
 from sqlalchemy import select, tuple_
 from sqlalchemy.orm import selectinload
 
 from app.db import SessionDep
 from app.pipeline import runs, views
 from app.pipeline.graph import build_graph
-from app.pipeline.views import (
+from app.pipeline.schema import (
+    Board,
+    Decision,
     GraphEdge,
     LLMCallView,
+    NewRun,
     PipelineGraph,
     RunDetail,
     RunRecord,
     RunSummary,
     StepDetail,
 )
-from app.planning.schema import Exercise
 from app.tables import ContentRow, LLMCallRow, RunRow, RunStatus, RunStepRow
 
 router = APIRouter(prefix="/runs", tags=["pipeline"])
 
-
-class NewRun(BaseModel):
-    exercise: Exercise
-
-
-class Decision(BaseModel):
-    # The waiting step whose plan was on the screen. A newer plan needs a decision of its own.
-    step_id: uuid.UUID
-    approved: bool
-    # Both are used only when the plan is sent back.
-    chosen: int = Field(default=0, ge=0, le=2)
-    feedback: str | None = Field(default=None, max_length=2000)
+# The id settles the order of runs that were started at the same moment.
+NEWEST_FIRST = (RunRow.created_at.desc(), RunRow.id.desc())
+# What `views.detail` reads from a run. Async code must load it together with the run.
+EVERYTHING = (
+    selectinload(RunRow.content).selectinload(ContentRow.posts),
+    selectinload(RunRow.steps),
+)
 
 
 @router.post("", status_code=201)
@@ -56,8 +52,7 @@ async def list_runs(
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
 ) -> list[RunRecord]:
     """The runs, newest first. Ask again with the id of the last one to get the next page."""
-    newest_first = (RunRow.created_at.desc(), RunRow.id.desc())
-    query = select(RunRow).options(selectinload(RunRow.content)).order_by(*newest_first)
+    query = select(RunRow).options(selectinload(RunRow.content)).order_by(*NEWEST_FIRST)
     if exercise:
         matching = RunRow.content.has(ContentRow.exercise.icontains(exercise, autoescape=True))
         query = query.where(matching)
@@ -86,10 +81,23 @@ async def read_graph() -> PipelineGraph:
     )
 
 
+@router.get("/board")
+async def read_board(session: SessionDep, limit: Annotated[int, Query(ge=1, le=100)] = 30) -> Board:
+    """Every content in production, for the canvas that shows them together. Newest first."""
+    unpublished = views.newest_unpublished_runs()
+    rows = await session.scalars(
+        unpublished.options(*EVERYTHING).order_by(*NEWEST_FIRST).limit(limit)
+    )
+    return Board(
+        summary=await views.count_contents(session, unpublished),
+        runs=await views.details(session, list(rows)),
+    )
+
+
 @router.get("/{id}")
 async def read_run(id: uuid.UUID, session: SessionDep) -> RunDetail:
-    run = await load_run(session, id)
-    return await views.detail(session, run)
+    [run] = await views.details(session, [await load_run(session, id)])
+    return run
 
 
 @router.get("/{id}/steps/{step_id}")
@@ -135,11 +143,7 @@ async def cancel(id: uuid.UUID, session: SessionDep) -> None:
 
 
 async def load_run(session: SessionDep, id: uuid.UUID) -> RunRow:
-    run = await session.scalar(
-        select(RunRow)
-        .where(RunRow.id == id)
-        .options(selectinload(RunRow.content), selectinload(RunRow.steps))
-    )
+    run = await session.scalar(select(RunRow).where(RunRow.id == id).options(*EVERYTHING))
     if run is None:
         raise HTTPException(status_code=404, detail="실행을 찾을 수 없습니다")
     return run

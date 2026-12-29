@@ -98,3 +98,25 @@ async def test_a_file_that_is_too_big_is_refused(client, session, stored_files, 
     before = stored_files()
     assert (await upload(client, "a.png", b"x" * 11, "image/png")).status_code == 422
     assert stored_files() == before
+
+
+async def test_a_thumbnail_is_small_and_keeps_what_is_see_through(client, session, tmp_path):
+    see_through = "color=red@0:s=640x640:d=1,format=yuva420p"
+    video = make_media(tmp_path / "a.webm", see_through, "-c:v", "libvpx-vp9")
+    asset = (await upload(client, "a.webm", video, "video/webm")).json()
+
+    first, second = [await client.get(f"/assets/{asset['id']}/thumbnail") for _ in range(2)]
+    assert first.content == second.content
+    small = tmp_path / "small.png"
+    small.write_bytes(first.content)
+    info = await files.inspect(small, "image")
+    assert (info.width, info.height) == (320, 320)
+    command = ["ffmpeg", "-v", "error", "-i", small, "-f", "rawvideo", "-pix_fmt", "rgba", "-"]
+    pixels = subprocess.run(command, capture_output=True, check=True).stdout
+    assert pixels[3] == 0
+
+
+async def test_there_is_no_thumbnail_of_a_sound(client, session, tmp_path):
+    sound = make_media(tmp_path / "a.mp3", "sine=d=1")
+    asset = (await upload(client, "a.mp3", sound, "audio/mpeg")).json()
+    assert (await client.get(f"/assets/{asset['id']}/thumbnail")).status_code == 422

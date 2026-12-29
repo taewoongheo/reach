@@ -1,87 +1,34 @@
-"""What the API shows about a run, put together from the rows of its steps and model calls."""
+"""Puts together what the API shows about runs, from the rows of their steps and model calls."""
 
 import uuid
 from collections import defaultdict
-from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
-from app.planning.schema import Plan, StuckPoint, Violation
-from app.tables import LLMCallRow, RunRow, RunStatus, RunStepRow, StepStatus
-
-
-class RunSummary(BaseModel):
-    id: uuid.UUID
-    exercise: str
-    status: RunStatus
-    error: str | None
-    created_at: datetime
-    finished_at: datetime | None
-
-
-class ModelUse(BaseModel):
-    calls: int = 0
-    input_tokens: int = 0
-    cached_tokens: int = 0
-    output_tokens: int = 0
-    duration_ms: int = 0
-
-
-class RunRecord(RunSummary):
-    model_use: ModelUse
-
-
-class StepView(BaseModel):
-    id: uuid.UUID
-    name: str
-    status: StepStatus
-    error: str | None
-    started_at: datetime
-    finished_at: datetime | None
-    model_use: ModelUse
-
-
-class LLMCallView(BaseModel):
-    id: uuid.UUID
-    model: str
-    system: str
-    prompt: str
-    output: dict[str, Any] | None
-    error: str | None
-    input_tokens: int
-    cached_tokens: int
-    output_tokens: int
-    cost_usd: float
-    duration_ms: int
-
-
-class StepDetail(BaseModel):
-    id: uuid.UUID
-    output: dict[str, Any] | None
-    llm_calls: list[LLMCallView]
-
-
-class GraphEdge(BaseModel):
-    source: str
-    target: str
-
-
-class PipelineGraph(BaseModel):
-    steps: list[str]
-    edges: list[GraphEdge]
-
-
-class RunDetail(RunSummary):
-    steps: list[StepView]
-    stuck_points: list[StuckPoint]
-    chosen: int | None
-    plan: Plan | None
-    violations: list[Violation]
-    video_id: uuid.UUID | None
+from app.pipeline.schema import (
+    BoardSummary,
+    ModelUse,
+    RenderSummary,
+    RunDetail,
+    RunRecord,
+    RunSummary,
+    SceneView,
+    StepView,
+)
+from app.tables import (
+    ContentRow,
+    GenerationRow,
+    LLMCallRow,
+    PostRow,
+    RenderRow,
+    RunRow,
+    RunStepRow,
+    VideoRow,
+)
 
 
 def summary(run: RunRow) -> RunSummary:
@@ -100,11 +47,28 @@ async def records(session: AsyncSession, runs: list[RunRow]) -> list[RunRecord]:
     return [RunRecord(**summary(run).model_dump(), model_use=model_use[run.id]) for run in runs]
 
 
-async def detail(session: AsyncSession, run: RunRow) -> RunDetail:
+async def details(session: AsyncSession, runs: list[RunRow]) -> list[RunDetail]:
+    """Everything about many runs, with the same few queries however many there are."""
+    step_ids = [step.id for run in runs for step in run.steps]
+    model_use = await load_model_use(session, RunStepRow.id, step_ids)
+    run_ids = [run.id for run in runs]
+    scenes = await load_scenes(session, run_ids)
+    renders = await load_renders(session, run_ids)
+    return [detail(run, model_use, scenes[run.id], renders[run.id]) for run in runs]
+
+
+def detail(
+    run: RunRow,
+    model_use: dict[uuid.UUID, ModelUse],
+    scenes: list[SceneView],
+    renders: list[RenderSummary],
+) -> RunDetail:
+    """`scenes` and `renders` are the ones of this run, the renders newest first."""
     results = latest_results(run.steps)
-    model_use = await load_model_use(session, RunStepRow.id, [step.id for step in run.steps])
     return RunDetail(
         **summary(run).model_dump(),
+        content_id=run.content_id,
+        posts=run.content.posts,
         steps=[
             StepView(
                 id=step.id,
@@ -121,8 +85,39 @@ async def detail(session: AsyncSession, run: RunRow) -> RunDetail:
         chosen=results.get("chosen"),
         plan=results.get("plan"),
         violations=results.get("violations", []),
+        narration=results.get("narration"),
+        shots=results.get("shots", {}),
+        scenes=scenes,
+        assets=results.get("assets", {}),
         video_id=results.get("video_id"),
+        newest_render=renders[0] if renders else None,
+        finished_render_id=next((r.id for r in renders if r.status == "succeeded"), None),
     )
+
+
+async def count_contents(session: AsyncSession, unpublished: Select) -> BoardSummary:
+    """`unpublished` selects the newest run of each content that is not posted anywhere."""
+    statuses = unpublished.with_only_columns(RunRow.status, func.count()).group_by(RunRow.status)
+    count = {status: number for status, number in await session.execute(statuses)}
+    published = await session.scalar(select(func.count(PostRow.content_id.distinct())))
+    return BoardSummary(
+        making=count.get("queued", 0) + count.get("running", 0),
+        waiting=count.get("waiting", 0),
+        stopped=count.get("failed", 0) + count.get("cancelled", 0),
+        ready=count.get("succeeded", 0),
+        published=published,
+    )
+
+
+def newest_unpublished_runs() -> Select[tuple[RunRow]]:
+    """The newest run of each content that is not posted anywhere yet."""
+    newest = (
+        select(RunRow.id)
+        .ext(distinct_on(RunRow.content_id))
+        .order_by(RunRow.content_id, RunRow.created_at.desc(), RunRow.id.desc())
+    )
+    unpublished = ~RunRow.content.has(ContentRow.posts.any())
+    return select(RunRow).where(RunRow.id.in_(newest), unpublished)
 
 
 def latest_results(steps: list[RunStepRow]) -> dict[str, Any]:
@@ -154,3 +149,29 @@ async def load_model_use(
     for row in rows:
         use[row.owner] = ModelUse.model_validate(row, from_attributes=True)
     return use
+
+
+async def load_scenes(
+    session: AsyncSession, run_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[SceneView]]:
+    rows = await session.scalars(select(GenerationRow).where(GenerationRow.run_id.in_(run_ids)))
+    scenes: dict[uuid.UUID, list[SceneView]] = defaultdict(list)
+    for row in rows:
+        scenes[row.run_id].append(SceneView.model_validate(row, from_attributes=True))
+    return scenes
+
+
+async def load_renders(
+    session: AsyncSession, run_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[RenderSummary]]:
+    """The renders of each run, newest first. Without their documents, which are large."""
+    rows = await session.execute(
+        select(VideoRow.run_id, RenderRow.id, RenderRow.status, RenderRow.progress)
+        .join(VideoRow, VideoRow.id == RenderRow.video_id)
+        .where(VideoRow.run_id.in_(run_ids))
+        .order_by(RenderRow.created_at.desc())
+    )
+    renders: dict[uuid.UUID, list[RenderSummary]] = defaultdict(list)
+    for row in rows:
+        renders[row.run_id].append(RenderSummary.model_validate(row, from_attributes=True))
+    return renders

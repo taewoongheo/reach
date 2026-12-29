@@ -21,6 +21,9 @@ class PipelineState(TypedDict, total=False):
     writes: int
     feedback: str | None
     approved: bool
+    narration: dict[str, Any]
+    # What to ask the picture model for, by scene.
+    shots: dict[str, dict[str, Any]]
     # The file of each scene, or None while there is only a placeholder.
     assets: dict[str, str | None]
     video_id: str
