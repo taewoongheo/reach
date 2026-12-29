@@ -1,3 +1,5 @@
+# Only the database runs in a container. The API and the worker run on the host, because they start
+# the Claude CLI (logged in on this machine) and the Node renderer.
 services:
   db:
     image: postgres:17
@@ -14,19 +16,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-
-  server:
-    build: ./server
-    environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-reach}:${POSTGRES_PASSWORD:-reach}@db:5432/${POSTGRES_DB:-reach}
-    ports:
-      - "127.0.0.1:${SERVER_PORT:-8000}:8000"
-    volumes:
-      - ./server:/app
-    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
-    depends_on:
-      db:
-        condition: service_healthy
 
 volumes:
   db-data:

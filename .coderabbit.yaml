@@ -23,9 +23,13 @@ reviews:
         session lifetime per request, and that endpoints don't block the event loop.
     - path: "server/migrations/versions/*.py"
       instructions: >-
-        Alembic migrations run automatically when the API container starts.
+        Alembic migrations run automatically when development starts (dev.sh).
         Flag anything in upgrade() that loses data: dropped columns or tables, and renames that autogenerate
         wrote as a drop plus an add. Flag NOT NULL columns added without a server default.
+    - path: "server/app/jobs/**"
+      instructions: >-
+        A job queue on PostgreSQL with leases. Check for lost jobs, two workers on one job,
+        and state written by a worker that no longer holds the lease.
     - path: "server/app/slideshow/**"
       instructions: >-
         The slide document schema is specified in docs/slide-document.md. Flag changes that
