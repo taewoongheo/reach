@@ -243,6 +243,9 @@ def test_the_model_learns_what_changed_besides_the_layer_it_named():
     )
     assert describe_changes(linked, after) == "done\nchanged 2: one, copy\nremoved 1: two"
 
+    upside_down = before.model_copy(update={"layers": before.layers[::-1]})
+    assert "another order" in describe_changes(before, upside_down)
+
 
 async def test_the_model_is_told_which_layers_the_user_pointed_at(client, video, use_model):
     model = ToolUser()

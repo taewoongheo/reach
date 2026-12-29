@@ -3,6 +3,8 @@
 import asyncio
 import json
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -59,32 +61,40 @@ def path_of(asset_id: uuid.UUID) -> Path:
 
 
 async def store(session: AsyncSession, upload: UploadFile) -> AssetRow:
-    """Save an upload. Nothing stays on disk when the file is refused. The caller commits."""
+    """Save an upload. The caller commits."""
     content_type = upload.content_type or ""
     if content_type not in KINDS:
         raise BadFile("PNG, JPEG, WebP, MP4, WebM, MP3, M4A, WAV 파일만 올릴 수 있습니다")
     asset_id = uuid.uuid4()
-    path = make_room(asset_id)
-    try:
+    with new_file(asset_id) as path:
         await _write(upload, path)
         return await add_row(session, asset_id, upload.filename or "파일", content_type)
+
+
+async def keep(
+    session: AsyncSession,
+    data: bytes,
+    name: str,
+    content_type: str,
+    asset_id: uuid.UUID | None = None,
+) -> AssetRow:
+    """Save a file that the app made or downloaded itself. The caller commits."""
+    asset_id = asset_id or uuid.uuid4()
+    with new_file(asset_id) as path:
+        await asyncio.to_thread(path.write_bytes, data)
+        return await add_row(session, asset_id, name, content_type)
+
+
+@contextmanager
+def new_file(asset_id: uuid.UUID) -> Iterator[Path]:
+    """The place for a new file. Nothing stays there when the block fails."""
+    path = path_of(asset_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        yield path
     except BaseException:
         path.unlink(missing_ok=True)
         raise
-
-
-async def keep(session: AsyncSession, data: bytes, name: str, content_type: str) -> AssetRow:
-    """Save a file that the app made or downloaded itself. The caller commits."""
-    asset_id = uuid.uuid4()
-    await asyncio.to_thread(make_room(asset_id).write_bytes, data)
-    return await add_row(session, asset_id, name, content_type)
-
-
-def make_room(asset_id: uuid.UUID) -> Path:
-    """The place for a new file, in a folder that exists."""
-    path = path_of(asset_id)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    return path
 
 
 async def add_row(

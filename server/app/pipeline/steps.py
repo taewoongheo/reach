@@ -103,7 +103,7 @@ async def approve_plan(state: PipelineState, context: StepContext) -> PipelineSt
 
 async def make_voice(state: PipelineState, context: StepContext) -> PipelineState:
     """Comes before the pictures, because the voice decides how long each scene lasts."""
-    recording = await narration.record(Plan.model_validate(state["plan"]))
+    recording = await narration.record(context.run_id, Plan.model_validate(state["plan"]))
     return {"narration": recording.model_dump(mode="json")}
 
 
