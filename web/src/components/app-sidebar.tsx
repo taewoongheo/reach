@@ -6,7 +6,9 @@ import { usePathname } from "next/navigation";
 
 import { cn } from "@/lib/utils";
 
-const MENU = [{ href: "/", label: "제작", icon: Clapperboard }];
+const MENU = [
+  { href: "/", section: "/runs", label: "제작", icon: Clapperboard },
+];
 
 export function AppSidebar() {
   const pathname = usePathname();
@@ -17,9 +19,8 @@ export function AppSidebar() {
     >
       <p className="px-3 pb-5 text-base font-semibold tracking-tight">reach</p>
       <ul className="space-y-0.5">
-        {MENU.map(({ href, label, icon: Icon }) => {
-          const active =
-            href === "/" ? pathname === "/" : pathname.startsWith(href);
+        {MENU.map(({ href, section, label, icon: Icon }) => {
+          const active = pathname === href || pathname.startsWith(section);
           return (
             <li key={href}>
               <Link

@@ -1,0 +1,78 @@
+"use client";
+
+import { useParams } from "next/navigation";
+
+import { PageHeader } from "@/components/page-header";
+
+import { PlanReview } from "./plan-review";
+import { PlanTable } from "./plan-table";
+import { useRun, type RunDetail } from "./queries";
+import { RunStatusBadge } from "./run-status-badge";
+
+export function RunView() {
+  const { id } = useParams<{ id: string }>();
+  const { data: run, error } = useRun(id);
+
+  if (error) return <p role="alert">불러오지 못했습니다: {error.message}</p>;
+  if (!run)
+    return <p className="text-muted-foreground text-sm">불러오는 중…</p>;
+
+  return (
+    <>
+      <PageHeader title={`What happens after 10 ${run.exercise} days?`}>
+        <RunStatusBadge status={run.status} />
+      </PageHeader>
+      <div className="space-y-6">
+        {run.error && <ErrorMessage message={run.error} />}
+        {run.status === "waiting" && run.chosen !== null && (
+          // A new plan resets the form, which the key does by making a new one.
+          <PlanReview
+            key={run.steps.at(-1)?.id}
+            runId={run.id}
+            stuckPoints={run.stuck_points}
+            chosen={run.chosen}
+          />
+        )}
+        {run.plan && (
+          <PlanSection plan={run.plan} violations={run.violations} />
+        )}
+      </div>
+    </>
+  );
+}
+
+function PlanSection({
+  plan,
+  violations,
+}: {
+  plan: NonNullable<RunDetail["plan"]>;
+  violations: RunDetail["violations"];
+}) {
+  // Problems with a scene are shown in its row. These belong to the plan as a whole.
+  const general = violations.filter(({ slot }) => slot === null);
+  return (
+    <section aria-labelledby="plan-title">
+      <h2 id="plan-title" className="font-semibold">
+        기획안
+      </h2>
+      <p className="text-muted-foreground mt-1 mb-3 text-xs">
+        칠할 근육: {plan.muscles.join(", ")}
+      </p>
+      {general.map(({ message }) => (
+        <ErrorMessage key={message} message={message} />
+      ))}
+      <PlanTable plan={plan} violations={violations} />
+    </section>
+  );
+}
+
+function ErrorMessage({ message }: { message: string }) {
+  return (
+    <p
+      role="alert"
+      className="mb-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm whitespace-pre-wrap text-red-800"
+    >
+      {message}
+    </p>
+  );
+}

@@ -4,6 +4,92 @@
  */
 
 export interface paths {
+    "/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Runs */
+        get: operations["list_runs_runs_get"];
+        put?: never;
+        /** Create Run */
+        post: operations["create_run_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Run */
+        get: operations["read_run_runs__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runs/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide */
+        post: operations["decide_runs__id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runs/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry */
+        post: operations["retry_runs__id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runs/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_runs__id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents": {
         parameters: {
             query?: never;
@@ -66,6 +152,18 @@ export interface components {
             /** Width */
             width: number;
         };
+        /** Decision */
+        Decision: {
+            /** Approved */
+            approved: boolean;
+            /**
+             * Chosen
+             * @default 0
+             */
+            chosen: number;
+            /** Feedback */
+            feedback?: string | null;
+        };
         /** Frame */
         Frame: {
             /** X */
@@ -126,6 +224,151 @@ export interface components {
             shadow?: components["schemas"]["Shadow"] | "none" | null;
             /** Fit */
             fit?: ("cover" | "contain") | null;
+        };
+        /** ModelUse */
+        ModelUse: {
+            /**
+             * Calls
+             * @default 0
+             */
+            calls: number;
+            /**
+             * Input Tokens
+             * @default 0
+             */
+            input_tokens: number;
+            /**
+             * Cached Tokens
+             * @default 0
+             */
+            cached_tokens: number;
+            /**
+             * Output Tokens
+             * @default 0
+             */
+            output_tokens: number;
+        };
+        /** NewRun */
+        NewRun: {
+            /** Exercise */
+            exercise: string;
+        };
+        /** Plan */
+        Plan: {
+            /** Exercise */
+            exercise: string;
+            /** Muscles */
+            muscles: string[];
+            /** Body Parts */
+            body_parts: string[];
+            /** Scenes */
+            scenes: components["schemas"]["Scene"][];
+        };
+        /** RunDetail */
+        RunDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Exercise */
+            exercise: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "waiting" | "succeeded" | "failed" | "cancelled";
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Steps */
+            steps: components["schemas"]["StepView"][];
+            /** Stuck Points */
+            stuck_points: components["schemas"]["StuckPoint"][];
+            /** Chosen */
+            chosen: number | null;
+            plan: components["schemas"]["Plan"] | null;
+            /** Violations */
+            violations: components["schemas"]["Violation"][];
+        };
+        /** RunSummary */
+        RunSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Exercise */
+            exercise: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "waiting" | "succeeded" | "failed" | "cancelled";
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+        };
+        /** Scene */
+        Scene: {
+            /**
+             * Line
+             * @description 영어 대사 한 문장
+             */
+            line: string;
+            /**
+             * Meaning
+             * @description 대사의 뜻, 한국어
+             */
+            meaning: string;
+            /**
+             * Shot
+             * @enum {string}
+             */
+            shot: "full" | "partial" | "close_up";
+            /**
+             * Camera Angle
+             * @enum {string}
+             */
+            camera_angle: "front" | "front_three_quarter" | "side" | "back_three_quarter" | "back";
+            /**
+             * Camera Height
+             * @enum {string}
+             */
+            camera_height: "from_above" | "eye" | "chest" | "hip" | "knee" | "from_below";
+            /**
+             * Picture
+             * @description 화면에 보이는 것, 한국어로 짧게
+             */
+            picture: string;
+            /**
+             * Marks
+             * @description 편집에서 얹을 표시, 한국어. 없으면 빈 문자열
+             * @default
+             */
+            marks: string;
+            /**
+             * Slot
+             * @enum {string}
+             */
+            slot: "hook" | "day1_problem" | "day1_cue" | "day3_calm" | "day3_motion" | "day6_muscle" | "day6_learning" | "day10_feeling" | "day10_payoff" | "cta_follow" | "cta_start";
+            /**
+             * Form
+             * @enum {string}
+             */
+            form: "image" | "video";
         };
         /** Shadow */
         Shadow: {
@@ -232,6 +475,31 @@ export interface components {
             /** Slides */
             slides: components["schemas"]["Slide"][];
         };
+        /** StepView */
+        StepView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "waiting" | "succeeded" | "failed" | "cancelled";
+            /** Error */
+            error: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            model_use: components["schemas"]["ModelUse"];
+        };
         /** StoredDocument */
         StoredDocument: {
             /**
@@ -240,6 +508,32 @@ export interface components {
              */
             id: string;
             document: components["schemas"]["SlideDocument"];
+        };
+        /**
+         * StuckPoint
+         * @description A place where beginners of one exercise get stuck. Day 1 of the video is built on it.
+         */
+        StuckPoint: {
+            /**
+             * Title
+             * @description 막힘을 한국어 한 줄로
+             */
+            title: string;
+            /**
+             * Beginner Words
+             * @description 초보가 실제로 말할 법한 영어 한 문장
+             */
+            beginner_words: string;
+            /**
+             * Why It Resonates
+             * @description 누가 왜 공감하는지 한국어 한두 문장
+             */
+            why_it_resonates: string;
+            /**
+             * Cue
+             * @description 이 막힘에 가장 흔하게 쓰는 기본 큐 1~2개, 영어
+             */
+            cue: string;
         };
         /** TextElement */
         TextElement: {
@@ -314,6 +608,16 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /**
+         * Violation
+         * @description A rule the plan breaks. The message is read by the user and by the model that fixes it.
+         */
+        Violation: {
+            /** Slot */
+            slot: ("hook" | "day1_problem" | "day1_cue" | "day3_calm" | "day3_motion" | "day6_muscle" | "day6_learning" | "day10_feeling" | "day10_payoff" | "cta_follow" | "cta_start") | null;
+            /** Message */
+            message: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -323,6 +627,187 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_runs_runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunSummary"][];
+                };
+            };
+        };
+    };
+    create_run_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewRun"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_run_runs__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_runs__id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Decision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_runs__id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_runs__id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_document_documents_post: {
         parameters: {
             query?: never;
