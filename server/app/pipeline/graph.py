@@ -17,7 +17,8 @@ from app.pipeline.state import PipelineContext, PipelineState
 MAX_WRITES = 3
 
 
-def build_graph(checkpointer: BaseCheckpointSaver) -> CompiledStateGraph:
+def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStateGraph:
+    """Without a checkpointer the graph can be looked at, but it can't wait for a person."""
     graph = StateGraph(PipelineState, context_schema=PipelineContext)
     for step in (
         steps.suggest_stuck_points,

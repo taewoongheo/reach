@@ -4,12 +4,14 @@ from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
+from langgraph.graph import END, START
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from app.db import SessionDep
 from app.pipeline import runs
+from app.pipeline.graph import build_graph
 from app.planning.schema import Plan, StuckPoint, Violation
 from app.tables import ContentRow, LLMCallRow, RunRow, RunStatus, RunStepRow, StepStatus
 
@@ -53,6 +55,36 @@ class StepView(BaseModel):
     model_use: ModelUse
 
 
+class LLMCallView(BaseModel):
+    id: uuid.UUID
+    model: str
+    system: str
+    prompt: str
+    output: dict[str, Any] | None
+    error: str | None
+    input_tokens: int
+    cached_tokens: int
+    output_tokens: int
+    cost_usd: float
+    duration_ms: int
+
+
+class StepDetail(BaseModel):
+    id: uuid.UUID
+    output: dict[str, Any] | None
+    llm_calls: list[LLMCallView]
+
+
+class GraphEdge(BaseModel):
+    source: str
+    target: str
+
+
+class PipelineGraph(BaseModel):
+    steps: list[str]
+    edges: list[GraphEdge]
+
+
 class RunDetail(RunSummary):
     steps: list[StepView]
     stuck_points: list[StuckPoint]
@@ -81,6 +113,21 @@ async def list_runs(session: SessionDep) -> list[RunSummary]:
     return [summarize(run) for run in rows]
 
 
+@router.get("/graph")
+async def read_graph() -> PipelineGraph:
+    """The steps in order, taken from the graph the worker runs so the picture is never stale."""
+    graph = build_graph().get_graph()
+    steps = [name for name in graph.nodes if name not in (START, END)]
+    return PipelineGraph(
+        steps=steps,
+        edges=[
+            GraphEdge(source=edge.source, target=edge.target)
+            for edge in graph.edges
+            if edge.source in steps and edge.target in steps
+        ],
+    )
+
+
 @router.get("/{id}")
 async def read_run(id: uuid.UUID, session: SessionDep) -> RunDetail:
     run = await load_run(session, id)
@@ -104,6 +151,23 @@ async def read_run(id: uuid.UUID, session: SessionDep) -> RunDetail:
         chosen=results.get("chosen"),
         plan=results.get("plan"),
         violations=results.get("violations", []),
+    )
+
+
+@router.get("/{id}/steps/{step_id}")
+async def read_step(id: uuid.UUID, step_id: uuid.UUID, session: SessionDep) -> StepDetail:
+    step = await session.scalar(
+        select(RunStepRow).where(RunStepRow.id == step_id, RunStepRow.run_id == id)
+    )
+    if step is None:
+        raise HTTPException(status_code=404, detail="단계를 찾을 수 없습니다")
+    calls = await session.scalars(
+        select(LLMCallRow).where(LLMCallRow.step_id == step_id).order_by(LLMCallRow.created_at)
+    )
+    return StepDetail(
+        id=step.id,
+        output=step.output,
+        llm_calls=[LLMCallView.model_validate(call, from_attributes=True) for call in calls],
     )
 
 

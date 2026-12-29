@@ -37,7 +37,8 @@ class Worker:
         *,
         concurrency: int = 3,
         poll_seconds: float = 0.5,
-        heartbeat_seconds: float = queue.LEASE.total_seconds() / 3,
+        # Also how long cancelling takes, because the worker notices it when it extends the lease.
+        heartbeat_seconds: float = 2,
     ) -> None:
         self.name = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:6]}"
         self._handlers = handlers

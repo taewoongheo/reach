@@ -192,6 +192,22 @@ async def test_a_queued_run_is_cancelled_without_a_worker(api):
     assert (await read(api, run_id))["steps"] == []
 
 
+async def test_a_step_shows_what_the_model_was_asked(api):
+    run_id = await start(api)
+    await work(ScriptedModel(OPTIONS, BAD, GOOD))
+    step = (await read(api, run_id))["steps"][1]
+
+    detail = (await api.get(f"/runs/{run_id}/steps/{step['id']}")).json()
+    assert detail["output"]["draft"] == BAD
+    assert "deadlift" in detail["llm_calls"][0]["prompt"]
+
+
+async def test_the_picture_of_the_pipeline_comes_from_the_graph(api):
+    graph = (await api.get("/runs/graph")).json()
+    assert graph["steps"][:3] == ["suggest_stuck_points", "write_plan", "check_rules"]
+    assert {"source": "check_rules", "target": "write_plan"} in graph["edges"]
+
+
 async def test_unknown_runs_and_bad_names_are_refused(api):
     missing = "00000000-0000-0000-0000-000000000000"
     assert (await api.get(f"/runs/{missing}")).status_code == 404
