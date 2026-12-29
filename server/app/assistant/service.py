@@ -38,7 +38,8 @@ class AssistantRequest(BaseModel):
     # The server keeps no conversation, so the browser sends what was said before.
     history: list[Message] = Field(default=[], max_length=20)
     frame: int = Field(default=0, ge=0)
-    selected_layer_id: uuid.UUID | None = None
+    # What the user pointed at. Without any, the request is about the whole video.
+    layer_ids: list[uuid.UUID] = Field(default=[], max_length=200)
 
 
 class Finished(BaseModel):
@@ -112,9 +113,9 @@ def write_prompt(video: Video, request: AssistantRequest) -> str:
         "duration": document.duration,
         "background_color": document.background_color,
     }
-    selected = next(
-        (layer for layer in document.layers if layer.id == request.selected_layer_id), None
-    )
+    targets = [
+        f"- {layer.name} ({layer.id})" for layer in document.layers if layer.id in request.layer_ids
+    ]
     conversation = [message.model_dump() for message in request.history]
     return load_prompt(
         PROMPTS / "request.md",
@@ -122,7 +123,7 @@ def write_prompt(video: Video, request: AssistantRequest) -> str:
         layers="\n".join(as_json(layer) for layer in outline(document)),
         conversation="\n".join(as_json(message) for message in conversation) or "없음",
         frame=request.frame,
-        selected=f"{selected.name} ({selected.id})" if selected else "없음",
+        targets="\n".join(targets) or "없음",
         message=request.message,
     )
 
