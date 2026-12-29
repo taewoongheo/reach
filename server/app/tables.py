@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 
 from sqlalchemy import DateTime, ForeignKey, Index, String, func
@@ -64,11 +64,30 @@ class ContentRow(Base):
     exercise: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
+    # Days without a time, so they are the same day in every time zone.
+    scheduled_on: Mapped[date | None]
+    published_on: Mapped[date | None]
+    published_url: Mapped[str | None]
+
+    # Typed in by hand. They keep growing, so they mean little without the time they were read.
+    views: Mapped[int | None]
+    likes: Mapped[int | None]
+    comments: Mapped[int | None]
+    shares: Mapped[int | None]
+    saves: Mapped[int | None]
+    measured_at: Mapped[datetime | None]
+
+    runs: Mapped[list["RunRow"]] = relationship(
+        lazy="raise", back_populates="content", order_by="RunRow.created_at.desc()"
+    )
+
 
 class RunRow(Base):
     """One pass of a content through the pipeline. "waiting" means a person has to decide."""
 
     __tablename__ = "runs"
+    # The order of the history page. The id decides between runs of the same moment.
+    __table_args__ = (Index("ix_runs_created_at_id", "created_at", "id"),)
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     content_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("contents.id"), index=True)
@@ -80,7 +99,7 @@ class RunRow(Base):
     finished_at: Mapped[datetime | None]
 
     # Loading must be asked for in the query: async code can't load on first access.
-    content: Mapped[ContentRow] = relationship(lazy="raise")
+    content: Mapped[ContentRow] = relationship(lazy="raise", back_populates="runs")
     steps: Mapped[list["RunStepRow"]] = relationship(lazy="raise", order_by="RunStepRow.started_at")
 
 

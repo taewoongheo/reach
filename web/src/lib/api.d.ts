@@ -11,7 +11,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Runs */
+        /**
+         * List Runs
+         * @description The runs, newest first. Ask again with the id of the last one to get the next page.
+         */
         get: operations["list_runs_runs_get"];
         put?: never;
         /** Create Run */
@@ -208,6 +211,85 @@ export interface paths {
         get: operations["read_render_file_renders__id__file_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Contents
+         * @description What is on the calendar from `start` to `end`, both included.
+         */
+        get: operations["list_contents_contents_get"];
+        put?: never;
+        /** Create Content */
+        post: operations["create_content_contents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contents/undated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Undated Contents
+         * @description The newest contents that have no place on the calendar yet.
+         */
+        get: operations["list_undated_contents_contents_undated_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Content
+         * @description Take back a content that was added by mistake. One with work in it stays.
+         */
+        delete: operations["delete_content_contents__id__delete"];
+        options?: never;
+        head?: never;
+        /** Change Content */
+        patch: operations["change_content_contents__id__patch"];
+        trace?: never;
+    };
+    "/contents/{id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Run */
+        post: operations["start_run_contents__id__runs_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -446,6 +528,76 @@ export interface components {
             /** Width */
             width: number;
         };
+        /** Content */
+        Content: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Exercise */
+            exercise: string;
+            /** Scheduled On */
+            scheduled_on: string | null;
+            /** Published On */
+            published_on: string | null;
+            /** Published Url */
+            published_url: string | null;
+            /** Views */
+            views: number | null;
+            /** Likes */
+            likes: number | null;
+            /** Comments */
+            comments: number | null;
+            /** Shares */
+            shares: number | null;
+            /** Saves */
+            saves: number | null;
+            /** Measured At */
+            measured_at: string | null;
+            /** Runs */
+            runs: components["schemas"]["ContentRun"][];
+        };
+        /**
+         * ContentChanges
+         * @description Only the fields that are sent change. Sending null empties a field.
+         */
+        ContentChanges: {
+            /** Scheduled On */
+            scheduled_on?: string | null;
+            /** Published On */
+            published_on?: string | null;
+            /** Published Url */
+            published_url?: string | null;
+            /** Views */
+            views?: number | null;
+            /** Likes */
+            likes?: number | null;
+            /** Comments */
+            comments?: number | null;
+            /** Shares */
+            shares?: number | null;
+            /** Saves */
+            saves?: number | null;
+        };
+        /** ContentRun */
+        ContentRun: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "waiting" | "succeeded" | "failed" | "cancelled";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** Decision */
         Decision: {
             /** Approved */
@@ -667,6 +819,18 @@ export interface components {
              * @default 0
              */
             output_tokens: number;
+            /**
+             * Duration Ms
+             * @default 0
+             */
+            duration_ms: number;
+        };
+        /** NewContent */
+        NewContent: {
+            /** Exercise */
+            exercise: string;
+            /** Scheduled On */
+            scheduled_on?: string | null;
         };
         /** NewRun */
         NewRun: {
@@ -761,6 +925,31 @@ export interface components {
             violations: components["schemas"]["Violation"][];
             /** Video Id */
             video_id: string | null;
+        };
+        /** RunRecord */
+        RunRecord: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Exercise */
+            exercise: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "waiting" | "succeeded" | "failed" | "cancelled";
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            model_use: components["schemas"]["ModelUse"];
         };
         /** RunSummary */
         RunSummary: {
@@ -1458,7 +1647,13 @@ export type $defs = Record<string, never>;
 export interface operations {
     list_runs_runs_get: {
         parameters: {
-            query?: never;
+            query?: {
+                exercise?: string;
+                status?: ("queued" | "running" | "waiting" | "succeeded" | "failed" | "cancelled") | null;
+                /** @description The last run already seen */
+                before?: string | null;
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1471,7 +1666,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RunSummary"][];
+                    "application/json": components["schemas"]["RunRecord"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1905,6 +2109,186 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_contents_contents_get: {
+        parameters: {
+            query: {
+                start: string;
+                end: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Content"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_content_contents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewContent"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Content"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_undated_contents_contents_undated_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Content"][];
+                };
+            };
+        };
+    };
+    delete_content_contents__id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_content_contents__id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentChanges"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Content"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_run_contents__id__runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentRun"];
                 };
             };
             /** @description Validation Error */

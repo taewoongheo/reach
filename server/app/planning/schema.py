@@ -5,10 +5,17 @@ to action, which scenes are videos) is added by `template.build_plan`, so the mo
 wrong.
 """
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
+# English, because the name goes into the lines of the video.
+Exercise = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, to_lower=True, max_length=60, pattern=r"^[A-Za-z][A-Za-z -]*$"
+    ),
+]
 Slot = Literal[
     "hook",
     "day1_problem",

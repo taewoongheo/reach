@@ -6,7 +6,8 @@ import uuid
 from sqlalchemy import make_url
 
 # The tests empty their tables, so they get a database of their own. Set before app is imported.
-TEST_DATABASE = "reach_test"
+# With `pytest -n 4`, each of the four processes gets its own.
+TEST_DATABASE = "_".join(["reach_test", *filter(None, [os.environ.get("PYTEST_XDIST_WORKER")])])
 SERVER_URL = os.environ.get("DATABASE_URL", "postgresql+psycopg://reach:reach@localhost:5432/reach")
 TEST_URL = make_url(SERVER_URL).set(database=TEST_DATABASE)
 os.environ["DATABASE_URL"] = TEST_URL.render_as_string(hide_password=False)
@@ -48,7 +49,8 @@ async def session(database):
 
 
 @pytest.fixture
-async def client():
+async def client(session):
+    """The API. It needs `session`, or a test could reach the database of an earlier test run."""
     async with AsyncClient(transport=ASGITransport(app), base_url=settings.api_url) as client:
         yield client
 

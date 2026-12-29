@@ -5,6 +5,7 @@ is running, what it gave, and what a person decided.
 """
 
 import uuid
+from collections.abc import Collection
 from datetime import UTC, datetime
 from typing import Any
 
@@ -26,6 +27,15 @@ async def start(session: AsyncSession, content: ContentRow) -> RunRow:
     session.add(run)
     await _enqueue(session, run.id)
     return run
+
+
+async def exist_for(
+    session: AsyncSession, content_id: uuid.UUID, statuses: Collection[RunStatus] | None = None
+) -> bool:
+    query = select(RunRow.id).where(RunRow.content_id == content_id)
+    if statuses is not None:
+        query = query.where(RunRow.status.in_(statuses))
+    return await session.scalar(query.limit(1)) is not None
 
 
 async def submit_decision(

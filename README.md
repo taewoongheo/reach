@@ -11,6 +11,7 @@ reach/
 │     ├─ main.py       The API
 │     ├─ worker.py     The process that does the long work
 │     ├─ jobs/         Job queue in PostgreSQL
+│     ├─ contents/     What to publish when, and how it did
 │     ├─ pipeline/     The steps of a video, their order, and the record of each run
 │     ├─ planning/     Prompts and rules for the script and the scenes
 │     ├─ video/        The edited video as data, its history, and rendering
@@ -50,7 +51,7 @@ Settings are listed in `server/app/config.py`. Override them with environment va
 The server tests need the database running. They use a separate database, `reach_test`.
 
 ```bash
-cd server && uv run pytest && uv run ruff check . && uv run ruff format --check .
+cd server && uv run pytest -n 4 && uv run ruff check . && uv run ruff format --check .
 ```
 
 ```bash

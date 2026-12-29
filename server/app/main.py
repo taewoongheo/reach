@@ -10,6 +10,7 @@ from app.assets.routes import router as assets_router
 from app.assistant.routes import router as assistant_router
 from app.assistant.tools import server as tool_server
 from app.config import settings
+from app.contents.routes import router as contents_router
 from app.pipeline.routes import router as pipeline_router
 from app.slideshow.routes import router as slideshow_router
 from app.video.routes import router as video_router
@@ -53,6 +54,7 @@ app.add_middleware(
 
 app.include_router(pipeline_router)
 app.include_router(video_router)
+app.include_router(contents_router)
 app.include_router(assets_router)
 app.include_router(assistant_router)
 app.include_router(slideshow_router)

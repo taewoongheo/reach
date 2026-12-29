@@ -1,25 +1,25 @@
 import uuid
 from collections import defaultdict
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from langgraph.graph import END, START
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
-from sqlalchemy.orm import selectinload
+from sqlalchemy import func, select, tuple_
+from sqlalchemy.orm import InstrumentedAttribute, selectinload
 
 from app.db import SessionDep
 from app.pipeline import runs
 from app.pipeline.graph import build_graph
-from app.planning.schema import Plan, StuckPoint, Violation
+from app.planning.schema import Exercise, Plan, StuckPoint, Violation
 from app.tables import ContentRow, LLMCallRow, RunRow, RunStatus, RunStepRow, StepStatus
 
 router = APIRouter(prefix="/runs", tags=["pipeline"])
 
 
 class NewRun(BaseModel):
-    exercise: str = Field(min_length=1, max_length=60, pattern=r"^[A-Za-z][A-Za-z -]*$")
+    exercise: Exercise
 
 
 class Decision(BaseModel):
@@ -43,6 +43,11 @@ class ModelUse(BaseModel):
     input_tokens: int = 0
     cached_tokens: int = 0
     output_tokens: int = 0
+    duration_ms: int = 0
+
+
+class RunRecord(RunSummary):
+    model_use: ModelUse
 
 
 class StepView(BaseModel):
@@ -96,7 +101,7 @@ class RunDetail(RunSummary):
 
 @router.post("", status_code=201)
 async def create_run(body: NewRun, session: SessionDep) -> RunSummary:
-    content = ContentRow(id=uuid.uuid4(), exercise=body.exercise.strip().lower())
+    content = ContentRow(id=uuid.uuid4(), exercise=body.exercise)
     session.add(content)
     run = await runs.start(session, content)
     await session.commit()
@@ -104,14 +109,28 @@ async def create_run(body: NewRun, session: SessionDep) -> RunSummary:
 
 
 @router.get("")
-async def list_runs(session: SessionDep) -> list[RunSummary]:
-    rows = await session.scalars(
-        select(RunRow)
-        .options(selectinload(RunRow.content))
-        .order_by(RunRow.created_at.desc())
-        .limit(50)
-    )
-    return [summarize(run) for run in rows]
+async def list_runs(
+    session: SessionDep,
+    exercise: Annotated[str, Query(max_length=60)] = "",
+    status: RunStatus | None = None,
+    before: Annotated[uuid.UUID | None, Query(description="The last run already seen")] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 30,
+) -> list[RunRecord]:
+    """The runs, newest first. Ask again with the id of the last one to get the next page."""
+    newest_first = (RunRow.created_at.desc(), RunRow.id.desc())
+    query = select(RunRow).options(selectinload(RunRow.content)).order_by(*newest_first)
+    if exercise:
+        matching = RunRow.content.has(ContentRow.exercise.icontains(exercise, autoescape=True))
+        query = query.where(matching)
+    if status:
+        query = query.where(RunRow.status == status)
+    if before:
+        # Start from a row, not from a count: new runs at the top don't shift the next page.
+        last_seen = select(RunRow.created_at, RunRow.id).where(RunRow.id == before)
+        query = query.where(tuple_(RunRow.created_at, RunRow.id) < last_seen.scalar_subquery())
+    runs = list(await session.scalars(query.limit(limit)))
+    model_use = await load_model_use(session, RunStepRow.run_id, [run.id for run in runs])
+    return [RunRecord(**summarize(run).model_dump(), model_use=model_use[run.id]) for run in runs]
 
 
 @router.get("/graph")
@@ -133,7 +152,7 @@ async def read_graph() -> PipelineGraph:
 async def read_run(id: uuid.UUID, session: SessionDep) -> RunDetail:
     run = await load_run(session, id)
     results = latest_results(run.steps)
-    model_use = await load_model_use(session, run.steps)
+    model_use = await load_model_use(session, RunStepRow.id, [step.id for step in run.steps])
     return RunDetail(
         **summarize(run).model_dump(),
         steps=[
@@ -208,26 +227,26 @@ async def load_run(session: SessionDep, id: uuid.UUID) -> RunRow:
     return run
 
 
-async def load_model_use(session: SessionDep, steps: list[RunStepRow]) -> dict[uuid.UUID, ModelUse]:
+async def load_model_use(
+    session: SessionDep, owner: InstrumentedAttribute[uuid.UUID], ids: list[uuid.UUID]
+) -> dict[uuid.UUID, ModelUse]:
+    """Add up the model calls per step or per run, in one query for all of them."""
     rows = await session.execute(
         select(
-            LLMCallRow.step_id,
-            func.count(),
-            func.sum(LLMCallRow.input_tokens),
-            func.sum(LLMCallRow.cached_tokens),
-            func.sum(LLMCallRow.output_tokens),
+            owner.label("owner"),
+            func.count().label("calls"),
+            func.sum(LLMCallRow.input_tokens).label("input_tokens"),
+            func.sum(LLMCallRow.cached_tokens).label("cached_tokens"),
+            func.sum(LLMCallRow.output_tokens).label("output_tokens"),
+            func.sum(LLMCallRow.duration_ms).label("duration_ms"),
         )
-        .where(LLMCallRow.step_id.in_([step.id for step in steps]))
-        .group_by(LLMCallRow.step_id)
+        .join(RunStepRow, RunStepRow.id == LLMCallRow.step_id)
+        .where(owner.in_(ids))
+        .group_by(owner)
     )
     use: dict[uuid.UUID, ModelUse] = defaultdict(ModelUse)
-    for step_id, calls, input_tokens, cached_tokens, output_tokens in rows:
-        use[step_id] = ModelUse(
-            calls=calls,
-            input_tokens=input_tokens,
-            cached_tokens=cached_tokens,
-            output_tokens=output_tokens,
-        )
+    for row in rows:
+        use[row.owner] = ModelUse.model_validate(row, from_attributes=True)
     return use
 
 
