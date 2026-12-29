@@ -1,9 +1,12 @@
 import os
 
+from sqlalchemy import make_url
+
 # The tests empty their tables, so they get a database of their own. Set before app is imported.
 TEST_DATABASE = "reach_test"
 SERVER_URL = os.environ.get("DATABASE_URL", "postgresql+psycopg://reach:reach@localhost:5432/reach")
-os.environ["DATABASE_URL"] = SERVER_URL.rsplit("/", 1)[0] + f"/{TEST_DATABASE}"
+TEST_URL = make_url(SERVER_URL).set(database=TEST_DATABASE)
+os.environ["DATABASE_URL"] = TEST_URL.render_as_string(hide_password=False)
 
 import pytest  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402

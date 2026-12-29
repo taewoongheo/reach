@@ -8,6 +8,8 @@ from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.cancellation import finish_despite_cancel
+
 GRACE_SECONDS = 3
 # One line of output can hold a whole JSON answer, far more than asyncio's 64 KiB default.
 LINE_LIMIT = 32 * 1024 * 1024
@@ -58,8 +60,7 @@ async def run_process(
         raise ProcessTimeout(f"{command[0]} did not finish in {timeout:.0f} seconds") from error
     finally:
         # Reached on success, on a timeout, and when the caller is cancelled.
-        if process.returncode is None:
-            await _stop(process)
+        await finish_despite_cancel(_end_group(process))
     return Completed(exit_code, stdout, stderr.decode(errors="replace"))
 
 
@@ -81,16 +82,28 @@ async def _write(stream: asyncio.StreamWriter, text: str) -> None:
         stream.close()
 
 
-async def _stop(process: asyncio.subprocess.Process) -> None:
-    _signal_group(process, signal.SIGTERM)
+async def _end_group(process: asyncio.subprocess.Process) -> None:
+    """Stop the program and everything it started, which can outlive the program itself."""
+    for number in (signal.SIGTERM, signal.SIGKILL):
+        if not _signal_group(process, number):
+            break
+        await _wait_until_gone(process)
+    await process.wait()
+
+
+async def _wait_until_gone(process: asyncio.subprocess.Process) -> None:
+    now = asyncio.get_running_loop().time
+    deadline = now() + GRACE_SECONDS
+    # Signal 0 does nothing. It only tells whether somebody is still there.
+    while _signal_group(process, 0) and now() < deadline:
+        await asyncio.sleep(0.05)
+
+
+def _signal_group(process: asyncio.subprocess.Process, number: int) -> bool:
+    """Return False when nobody is left in the group."""
     try:
-        async with asyncio.timeout(GRACE_SECONDS):
-            await process.wait()
-    except TimeoutError:
-        _signal_group(process, signal.SIGKILL)
-        await process.wait()
-
-
-def _signal_group(process: asyncio.subprocess.Process, number: signal.Signals) -> None:
-    with suppress(ProcessLookupError):
         os.killpg(process.pid, number)
+    except (ProcessLookupError, PermissionError):
+        # macOS answers "not permitted" for a group whose last programs have just ended.
+        return False
+    return True

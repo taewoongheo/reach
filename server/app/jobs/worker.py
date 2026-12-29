@@ -7,11 +7,10 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import select
-
 from app.db import SessionLocal
 from app.jobs import queue
-from app.tables import JobRow
+from app.jobs.queue import Claim
+from app.tables import JobStatus
 
 logger = logging.getLogger(__name__)
 
@@ -53,14 +52,15 @@ class Worker:
     async def run_next(self) -> bool:
         """Do one job. Return False when there was nothing to do."""
         async with SessionLocal() as session:
-            job = await queue.claim(session, self.name)
-        if job is None:
+            claim = await queue.claim(session, self.name)
+        if claim is None:
             return False
-        await self._work(job)
+        await self._work(claim)
         return True
 
     async def _loop(self) -> None:
-        while True:
+        # Shutting down cancels this task, but the running handler may swallow that. So ask.
+        while not asyncio.current_task().cancelling():
             try:
                 worked = await self.run_next()
             except Exception:
@@ -70,64 +70,80 @@ class Worker:
             if not worked:
                 await asyncio.sleep(self._poll_seconds)
 
-    async def _work(self, job: JobRow) -> None:
-        handler = self._handlers.get(job.kind)
+    async def _work(self, claim: Claim) -> None:
+        handler = self._handlers.get(claim.kind)
         if handler is None:
-            await self._finish(job, "failed", f"unknown job kind: {job.kind}")
+            await self._finish(claim, "failed", f"unknown job kind: {claim.kind}")
             return
-        if job.cancel_requested:
+        if claim.cancel_requested:
             # Cancelled while its last worker was dying.
-            await handler.on_cancelled(job.payload, "cancelled")
-            await self._finish(job, "cancelled")
+            await self._end(claim, handler.on_cancelled, "cancelled", "cancelled")
             return
-        if job.attempts > queue.MAX_ATTEMPTS:
+        if claim.attempts > queue.MAX_ATTEMPTS:
             # Every worker that tried this job died. Trying again would kill the next one.
             reason = f"the worker stopped {queue.MAX_ATTEMPTS} times while doing this"
-            await handler.on_failed(job.payload, reason)
-            await self._finish(job, "failed", reason)
+            await self._end(claim, handler.on_failed, "failed", reason)
             return
 
-        task = asyncio.create_task(handler.run(job.payload))
-        heartbeat = asyncio.create_task(self._keep_lease(job, task))
+        task = asyncio.create_task(handler.run(claim.payload))
+        heartbeat = asyncio.create_task(self._keep_lease(claim, task))
         try:
             await task
         except asyncio.CancelledError:
-            await self._after_cancel(job, handler)
+            await self._after_cancel(claim, handler)
             if asyncio.current_task().cancelling():
                 raise  # the worker itself is shutting down
         except Exception as error:
-            logger.exception("job %s (%s) failed", job.id, job.kind)
-            await handler.on_failed(job.payload, str(error))
-            await self._finish(job, "failed", str(error))
+            logger.exception("job %s (%s) failed", claim.job_id, claim.kind)
+            await self._end(claim, handler.on_failed, "failed", str(error))
         else:
-            await self._finish(job, "done")
+            await self._finish(claim, "done")
         finally:
             heartbeat.cancel()
 
-    async def _keep_lease(self, job: JobRow, task: asyncio.Task[None]) -> None:
-        while True:
+    async def _keep_lease(self, claim: Claim, task: asyncio.Task[None]) -> None:
+        """Extend the lease again and again. Stop the work when that is no longer possible."""
+        now = asyncio.get_running_loop().time
+        lease_ends = now() + queue.LEASE.total_seconds()
+        keep_going = True
+        while keep_going:
             await asyncio.sleep(self._heartbeat_seconds)
+            asked_at = now()
             try:
-                async with SessionLocal() as session:
-                    keep_going = await queue.extend_lease(session, job.id, self.name)
+                async with asyncio.timeout_at(lease_ends), SessionLocal() as session:
+                    keep_going = await queue.extend_lease(session, claim)
+                lease_ends = asked_at + queue.LEASE.total_seconds()
             except Exception:
-                logger.exception("could not extend the lease of job %s", job.id)
-                continue
-            if not keep_going:
-                task.cancel()
-                return
+                logger.exception("could not extend the lease of job %s", claim.job_id)
+                # Try again while the lease lasts. After that another worker may do this job.
+                keep_going = now() < lease_ends
+        task.cancel()
 
-    async def _after_cancel(self, job: JobRow, handler: JobHandler) -> None:
+    async def _after_cancel(self, claim: Claim, handler: JobHandler) -> None:
         async with SessionLocal() as session:
-            current = await session.scalar(select(JobRow).where(JobRow.id == job.id))
-            if current is None or current.locked_by != self.name:
-                return  # the lease was lost, so the job belongs to another worker now
-            if not current.cancel_requested:
-                await queue.give_back(session, job.id, self.name)
+            job = await queue.find_held(session, claim)
+            if job is None:
                 return
-        await handler.on_cancelled(job.payload, "cancelled")
-        await self._finish(job, "cancelled")
+            if not job.cancel_requested:
+                await queue.give_back(session, claim)
+                return
+        await self._end(claim, handler.on_cancelled, "cancelled", "cancelled")
 
-    async def _finish(self, job: JobRow, status: str, error: str | None = None) -> None:
+    async def _end(
+        self,
+        claim: Claim,
+        tell_feature: Callable[[Payload, str], Awaitable[None]],
+        status: JobStatus,
+        reason: str,
+    ) -> None:
         async with SessionLocal() as session:
-            await queue.finish(session, job.id, self.name, status, error)
+            if await queue.find_held(session, claim) is None:
+                return  # another worker has the job now, and will tell how it ends
+        # The feature first: if this worker dies in between, the job is taken again and nothing
+        # is left showing "running" forever.
+        await tell_feature(claim.payload, reason)
+        await self._finish(claim, status, reason)
+
+    async def _finish(self, claim: Claim, status: JobStatus, error: str | None = None) -> None:
+        async with SessionLocal() as session:
+            await queue.finish(session, claim, status, error)

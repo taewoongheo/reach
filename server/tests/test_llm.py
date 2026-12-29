@@ -35,6 +35,22 @@ async def test_records_every_attempt(session):
     assert calls[2].input_tokens == 10
 
 
+async def test_records_what_a_failed_call_cost_and_why_it_failed(session):
+    spent = Usage(input_tokens=10, output_tokens=5, cost_usd=0.1)
+    with pytest.raises(LLMError):
+        await ask(ScriptedModel(LLMError("bad request", retryable=False, usage=spent)))
+    with pytest.raises(FileNotFoundError):
+        await ask(ScriptedModel(FileNotFoundError("claude")))
+
+    calls = (await session.scalars(select(LLMCallRow).order_by(LLMCallRow.created_at))).all()
+    assert (calls[0].output_tokens, calls[0].cost_usd) == (5, 0.1)
+    assert "claude" in calls[1].error
+
+
+async def test_an_answer_postgres_cannot_store_is_cleaned(session):
+    assert (await ask(ScriptedModel({"text": "a\0b"}))).text == "a\N{REPLACEMENT CHARACTER}b"
+
+
 async def test_does_not_repeat_a_call_that_cannot_work(session):
     model = ScriptedModel(LLMError("not logged in", retryable=False), {"text": "hi"})
     with pytest.raises(LLMError, match="not logged in"):
