@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from app.assistant import drafts
 from app.assistant.service import AssistantRequest, answer
+from app.assistant.tools import describe_changes
 from app.config import settings
 from app.db import SessionLocal
 from app.llm.claude_cli import ClaudeCLI, EventStream
@@ -16,7 +17,14 @@ from app.llm.model import FinishedWork, LLMError, TextWritten, ToolServer, ToolU
 from app.main import app
 from app.tables import LLMCallRow
 from app.video import store
-from app.video.commands import CommandError, RemoveLayers, ShiftLayers, UpdateLayers, apply
+from app.video.commands import (
+    CommandError,
+    CopyLayer,
+    RemoveLayers,
+    ShiftLayers,
+    UpdateLayers,
+    apply,
+)
 from app.video.document import TextLayer, VideoDocument
 from tests import fakes
 
@@ -45,9 +53,10 @@ class ToolUser:
         self.error = error
         self.results: list[dict] = []
         self.token = ""
+        self.prompt = ""
 
     async def work(self, *, tools: ToolServer, on_event, **request) -> FinishedWork:
-        self.token = tools.token
+        self.token, self.prompt = tools.token, request["prompt"]
         for name, arguments in self.calls:
             on_event(ToolUsed(name=name))
             self.results.append(await call_tool(tools.token, name, arguments))
@@ -189,6 +198,61 @@ def test_commands_touch_only_the_layers_they_name():
     assert [(layer.name, layer.start) for layer in after.layers] == [("one", 0), ("three", 30)]
     assert after.layers[0] == before.layers[0].model_copy(update={"font_size": 90})
     assert before == untouched
+
+
+def test_a_new_look_goes_to_all_copies_but_a_new_text_does_not():
+    before = captions("one", "two", "three")
+    one, two, three = (layer.id for layer in before.layers)
+    linked = apply(before, [CopyLayer(type="copy_layer", layer_id=one, changes={"start": 200})])
+    copy = linked.layers[-1]
+    assert (copy.start, copy.text) == (200, before.layers[0].text)
+
+    look = {"color": "#FF0000", "font_size": 90, "text": "new"}
+    changed = apply(linked, [UpdateLayers(type="update_layers", layer_ids=[one], changes=look)])
+    colors = {layer.id: (layer.color, layer.font_size) for layer in changed.layers}
+    assert colors[one] == colors[copy.id] == ("#FF0000", 90)
+    assert colors[two] == colors[three] != colors[one]
+    assert changed.layers[-1].text == before.layers[0].text
+
+
+def test_a_copy_can_be_changed_on_its_own():
+    before = captions("one", "two")
+    one = before.layers[0].id
+    linked = apply(before, [CopyLayer(type="copy_layer", layer_id=one)])
+    copy = linked.layers[-1].id
+
+    def paint(document, color, **options):
+        changes = {"color": color}
+        command = {"type": "update_layers", "layer_ids": [copy], "changes": changes, **options}
+        return apply(document, [UpdateLayers(**command)])
+
+    alone = paint(linked, "#FF0000", only_these=True)
+    assert alone.layers[-1].color == "#FF0000"
+    assert alone.layers[0].color == before.layers[0].color
+    # From now on they have nothing to do with each other.
+    assert paint(alone, "#00FF00").layers[0].color == before.layers[0].color
+
+
+def test_the_model_learns_what_changed_besides_the_layer_it_named():
+    before = captions("one", "two")
+    one = before.layers[0].id
+    linked = apply(before, [CopyLayer(type="copy_layer", layer_id=one, changes={"name": "copy"})])
+    red = UpdateLayers(type="update_layers", layer_ids=[one], changes={"color": "#FF0000"})
+    after = apply(
+        linked, [red, RemoveLayers(type="remove_layers", layer_ids=[before.layers[1].id])]
+    )
+    assert describe_changes(linked, after) == "done\nchanged 2: one, copy\nremoved 1: two"
+
+    upside_down = before.model_copy(update={"layers": before.layers[::-1]})
+    assert "another order" in describe_changes(before, upside_down)
+
+
+async def test_the_model_is_told_which_layers_the_user_pointed_at(client, video, use_model):
+    model = ToolUser()
+    use_model(model)
+    layer = video["document"]["layers"][0]
+    await ask(client, video, layer_ids=[layer["id"]])
+    assert f"- {layer['name']} ({layer['id']})" in model.prompt
 
 
 @pytest.mark.parametrize("changes", [{"font_size": 9000}, {"kind": "shape"}, {"start": -1}])

@@ -6,6 +6,7 @@ from typing import Annotated, Any, Literal
 from pydantic import Field, ValidationError
 
 from app.video.document import Color, Layer, Strict, VideoDocument
+from app.video.elements import are_copies, shared_changes
 
 LayerIds = Annotated[list[uuid.UUID], Field(min_length=1)]
 
@@ -26,13 +27,34 @@ class AddLayer(Strict):
     layer: Layer
 
 
+class CopyLayer(Strict):
+    """Add a copy of a layer in front of all others.
+
+    The two are linked: from then on, a new look of one is also the look of the other.
+    """
+
+    type: Literal["copy_layer"]
+    layer_id: uuid.UUID
+    changes: dict[str, Any] = Field(
+        default={}, description='What is different in the copy, such as {"start": 90, "x": 40}'
+    )
+    linked: bool = True
+
+
 class UpdateLayers(Strict):
-    """Give one or more layers new values. Fields that aren't named keep theirs."""
+    """Give one or more layers new values. Fields that aren't named keep theirs.
+
+    Layers with the same element_id are linked. A new colour, font, size or other look goes to all
+    of them. Places, times and texts don't.
+    """
 
     type: Literal["update_layers"]
     layer_ids: LayerIds
     changes: dict[str, Any] = Field(
         description='The new values, by the names read_layers shows, such as {"font_size": 80}'
+    )
+    only_these: bool = Field(
+        default=False, description="Change no linked layers, and unlink these from them for good"
     )
 
 
@@ -58,7 +80,7 @@ class PlaceLayer(Strict):
 
 
 Command = Annotated[
-    SetBackground | AddLayer | UpdateLayers | ShiftLayers | RemoveLayers | PlaceLayer,
+    SetBackground | AddLayer | CopyLayer | UpdateLayers | ShiftLayers | RemoveLayers | PlaceLayer,
     Field(discriminator="type"),
 ]
 
@@ -85,9 +107,19 @@ def _apply_one(document: VideoDocument, command: Command) -> None:
             document.background_color = command.color
         case AddLayer():
             layers.append(command.layer)
+        case CopyLayer():
+            [index] = _find(layers, [command.layer_id])
+            element = (layers[index].element_id or uuid.uuid4()) if command.linked else None
+            copy = layers[index].model_copy(update={"id": uuid.uuid4(), "element_id": element})
+            layers.append(_changed(copy, command.changes))
+            if command.linked:
+                layers[index] = _changed(layers[index], {"element_id": element})
         case UpdateLayers():
-            for index in _find(layers, command.layer_ids):
-                layers[index] = _changed(layers[index], command.changes)
+            named = _find(layers, command.layer_ids)
+            alone = {"element_id": None} if command.only_these else {}
+            for index in named:
+                layers[index] = _changed(layers[index], command.changes | alone)
+            _change_copies(layers, named, command.changes)
         case ShiftLayers():
             for index in _find(layers, command.layer_ids):
                 layer = layers[index]
@@ -98,6 +130,14 @@ def _apply_one(document: VideoDocument, command: Command) -> None:
         case PlaceLayer():
             [index] = _find(layers, [command.layer_id])
             layers.insert(command.position, layers.pop(index))
+
+
+def _change_copies(layers: list[Layer], named: set[int], changes: dict[str, Any]) -> None:
+    """Give the new look to the layers that are linked to the named ones."""
+    originals = [layers[index] for index in named]
+    for index, layer in enumerate(layers):
+        if index not in named and any(are_copies(layer, original) for original in originals):
+            layers[index] = _changed(layer, shared_changes(layer, changes))
 
 
 def _find(layers: list[Layer], ids: list[uuid.UUID]) -> set[int]:

@@ -40,11 +40,12 @@ async def edit_video(
     Positions and sizes are pixels from the top left. Times are frames.
     """
     draft = current_draft(context)
+    before = draft.document
     try:
-        draft.document = apply(draft.document, commands)
+        draft.document = apply(before, commands)
     except CommandError as error:
         raise ToolError(f"nothing was changed: {error}") from error
-    return f"done. The video now has {len(draft.document.layers)} layers"
+    return describe_changes(before, draft.document)
 
 
 @server.tool()
@@ -61,6 +62,21 @@ async def preview_frames(
         return [Image(data=picture.read_bytes(), format="png") for picture in pictures]
 
 
+def describe_changes(before: VideoDocument, after: VideoDocument) -> str:
+    """Say which layers are different now, also the linked ones that no command named."""
+    old = {layer.id: layer for layer in before.layers}
+    new = {layer.id: layer for layer in after.layers}
+    groups = {
+        "changed": [layer.name for id, layer in new.items() if id in old and layer != old[id]],
+        "added": [f"{layer.name} ({id})" for id, layer in new.items() if id not in old],
+        "removed": [layer.name for id, layer in old.items() if id not in new],
+    }
+    lines = [f"{verb} {len(names)}: {', '.join(names)}" for verb, names in groups.items() if names]
+    if [id for id in old if id in new] != [id for id in new if id in old]:
+        lines.append("the layers are stacked in another order")
+    return "\n".join(["done", *lines])
+
+
 def current_draft(context: Context) -> Draft:
     """Find the draft this call is about, from the token that came with it."""
     header = context.request_context.request.headers.get("authorization", "")
@@ -75,5 +91,5 @@ def current_draft(context: Context) -> Draft:
 
 def outline(document: VideoDocument) -> list[dict[str, Any]]:
     """Enough to know which layer is which. `read_layers` has the rest."""
-    fields = {"id", "kind", "name", "start", "duration", "text"}
+    fields = {"id", "element_id", "kind", "name", "start", "duration", "text"}
     return [layer.model_dump(mode="json", include=fields) for layer in document.layers]

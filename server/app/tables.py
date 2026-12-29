@@ -2,13 +2,15 @@ import uuid
 from datetime import date, datetime
 from typing import Any, Literal
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, func
+from sqlalchemy import DateTime, ForeignKey, Index, String, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
 RunStatus = Literal["queued", "running", "waiting", "succeeded", "failed", "cancelled"]
+Platform = Literal["tiktok", "youtube", "instagram"]
 AssetKind = Literal["image", "video", "audio"]
+GenerationStatus = Literal["running", "succeeded", "failed", "cancelled"]
 RenderStatus = Literal["queued", "running", "succeeded", "failed", "cancelled"]
 StepStatus = Literal["running", "waiting", "succeeded", "failed", "cancelled"]
 
@@ -19,7 +21,9 @@ class Base(DeclarativeBase):
         dict[str, Any]: JSONB,
         JobStatus: String(20),
         RunStatus: String(20),
+        Platform: String(20),
         AssetKind: String(20),
+        GenerationStatus: String(20),
         RenderStatus: String(20),
         StepStatus: String(20),
     }
@@ -56,18 +60,39 @@ class JobRow(Base):
 
 
 class ContentRow(Base):
-    """One episode, from the first idea to its numbers after publishing."""
+    """One episode, from the first idea to the platforms it is posted on."""
 
     __tablename__ = "contents"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     exercise: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
-
-    # Days without a time, so they are the same day in every time zone.
+    # A day without a time, so it is the same day in every time zone.
     scheduled_on: Mapped[date | None]
-    published_on: Mapped[date | None]
-    published_url: Mapped[str | None]
+
+    runs: Mapped[list["RunRow"]] = relationship(
+        lazy="raise", back_populates="content", order_by="RunRow.created_at.desc()"
+    )
+    posts: Mapped[list["PostRow"]] = relationship(lazy="raise", order_by="PostRow.created_at")
+
+    @property
+    def published_on(self) -> date | None:
+        """The day it was first posted anywhere."""
+        return min((post.published_on for post in self.posts), default=None)
+
+
+class PostRow(Base):
+    """A content on one platform, with the numbers it got there."""
+
+    __tablename__ = "posts"
+    __table_args__ = (UniqueConstraint("content_id", "platform"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    content_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("contents.id"))
+    platform: Mapped[Platform]
+    url: Mapped[str]
+    published_on: Mapped[date]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     # Typed in by hand. They keep growing, so they mean little without the time they were read.
     views: Mapped[int | None]
@@ -76,10 +101,6 @@ class ContentRow(Base):
     shares: Mapped[int | None]
     saves: Mapped[int | None]
     measured_at: Mapped[datetime | None]
-
-    runs: Mapped[list["RunRow"]] = relationship(
-        lazy="raise", back_populates="content", order_by="RunRow.created_at.desc()"
-    )
 
 
 class RunRow(Base):
@@ -155,6 +176,33 @@ class AssetRow(Base):
     width: Mapped[int | None]
     height: Mapped[int | None]
     duration_seconds: Mapped[float | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class GenerationRow(Base):
+    """One scene that was ordered from a picture model, and how far it is.
+
+    Each result is paid for, so everything that can be used again after a crash is written down as
+    soon as it is known: first the id of the order, then the picture, then its cut-out.
+    """
+
+    __tablename__ = "generations"
+    __table_args__ = (UniqueConstraint("run_id", "slot"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("runs.id"))
+    slot: Mapped[str]
+    kind: Mapped[AssetKind]
+    model: Mapped[str]
+    prompt: Mapped[str]
+    status: Mapped[GenerationStatus] = mapped_column(default="running")
+    error: Mapped[str | None]
+    # A video takes minutes. With this id it can be collected later, also by another worker.
+    order_id: Mapped[str | None]
+    # The picture on its magenta background, and the same without the background.
+    source_asset_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("assets.id"))
+    asset_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("assets.id"))
+    cost_usd: Mapped[float] = mapped_column(default=0)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 

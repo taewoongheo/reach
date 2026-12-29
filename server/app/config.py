@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPOSITORY = Path(__file__).resolve().parents[2]
@@ -21,6 +22,31 @@ class Settings(BaseSettings):
     claude_command: str = "claude"
     planner_model: str = "sonnet"
     assistant_model: str = "sonnet"
+
+    # Without a key, the pipeline runs to the end with placeholders instead of pictures or a voice.
+    muse_api_key: SecretStr = SecretStr("")
+    muse_url: str = "https://api.meta.ai/v1"
+    muse_image_model: str = "muse-image-2.0"
+    muse_video_model: str = "muse-video-2.0"
+
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_url: str = "https://generativelanguage.googleapis.com/v1beta"
+    voice_model: str = "gemini-3.8-flash-tts"
+    voice_name: str = "Zeno"
+
+    # whisper.cpp finds out when each word is said. The model is a file such as ggml-small-q5_1.bin.
+    whisper_command: str = "whisper-cli"
+    whisper_model: Path | None = None
+
+    @property
+    def character_dir(self) -> Path:
+        """The pictures that define the character. They stay out of the repository."""
+        return self.data_dir / "character"
+
+    @property
+    def cta_dir(self) -> Path:
+        """The two closing scenes, which are the same files in every episode."""
+        return self.data_dir / "cta"
 
 
 settings = Settings()

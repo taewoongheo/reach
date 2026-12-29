@@ -1,9 +1,12 @@
 """The order of the steps.
 
-suggest_stuck_points → write_plan → check_rules → approve_plan → make_assets → assemble_video
-                           ↑             │              │                             ↓
-                           ├─ broken ────┘              │                       render_video
-                           └─ sent back ────────────────┘
+suggest_stuck_points → write_plan → check_rules → approve_plan → make_voice → write_shots
+                           ↑             │              │                          ↓
+                           ├─ broken ────┘              │                     make_assets
+                           └─ sent back ────────────────┘                          ↓
+                                                         render_video ← assemble_video
+
+Everything that costs money comes after a person has approved the plan.
 """
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -25,6 +28,8 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
         steps.write_plan,
         steps.check_rules,
         steps.approve_plan,
+        steps.make_voice,
+        steps.write_shots,
         steps.make_assets,
         steps.assemble_video,
         steps.render_video,
@@ -35,7 +40,9 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
     graph.add_edge("suggest_stuck_points", "write_plan")
     graph.add_edge("write_plan", "check_rules")
     graph.add_conditional_edges("check_rules", after_check, ["write_plan", "approve_plan"])
-    graph.add_conditional_edges("approve_plan", after_approval, ["write_plan", "make_assets"])
+    graph.add_conditional_edges("approve_plan", after_approval, ["write_plan", "make_voice"])
+    graph.add_edge("make_voice", "write_shots")
+    graph.add_edge("write_shots", "make_assets")
     graph.add_edge("make_assets", "assemble_video")
     graph.add_edge("assemble_video", "render_video")
     graph.add_edge("render_video", END)
@@ -49,4 +56,4 @@ def after_check(state: PipelineState) -> str:
 
 
 def after_approval(state: PipelineState) -> str:
-    return "make_assets" if state["approved"] else "write_plan"
+    return "make_voice" if state["approved"] else "write_plan"

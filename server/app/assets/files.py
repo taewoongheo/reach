@@ -3,18 +3,22 @@
 import asyncio
 import json
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from fastapi import UploadFile
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.process import run_process
-from app.tables import AssetKind
+from app.tables import AssetKind, AssetRow
 
 MAX_BYTES = 500 * 1024 * 1024
 CHUNK_BYTES = 1024 * 1024
+THUMBNAIL_WIDTH = 320
 
 # What browsers can show, and so what the renderer can draw. An SVG is not here: it can contain
 # scripts, which would run with the rights of this API when someone opens the file.
@@ -56,19 +60,86 @@ def path_of(asset_id: uuid.UUID) -> Path:
     return settings.data_dir / "assets" / str(asset_id)
 
 
-async def store(upload: UploadFile, asset_id: uuid.UUID) -> tuple[AssetKind, MediaInfo]:
-    """Save an upload and look inside it. Nothing stays on disk when the file is refused."""
-    kind = KINDS.get(upload.content_type or "")
-    if kind is None:
+async def store(session: AsyncSession, upload: UploadFile) -> AssetRow:
+    """Save an upload. The caller commits."""
+    content_type = upload.content_type or ""
+    if content_type not in KINDS:
         raise BadFile("PNG, JPEG, WebP, MP4, WebM, MP3, M4A, WAV 파일만 올릴 수 있습니다")
+    asset_id = uuid.uuid4()
+    with new_file(asset_id) as path:
+        await _write(upload, path)
+        return await add_row(session, asset_id, upload.filename or "파일", content_type)
+
+
+async def keep(
+    session: AsyncSession,
+    data: bytes,
+    name: str,
+    content_type: str,
+    asset_id: uuid.UUID | None = None,
+) -> AssetRow:
+    """Save a file that the app made or downloaded itself. The caller commits."""
+    asset_id = asset_id or uuid.uuid4()
+    with new_file(asset_id) as path:
+        await asyncio.to_thread(path.write_bytes, data)
+        return await add_row(session, asset_id, name, content_type)
+
+
+@contextmanager
+def new_file(asset_id: uuid.UUID) -> Iterator[Path]:
+    """The place for a new file. Nothing stays there when the block fails."""
     path = path_of(asset_id)
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        await _write(upload, path)
-        return kind, await inspect(path, kind)
+        yield path
     except BaseException:
         path.unlink(missing_ok=True)
         raise
+
+
+async def add_row(
+    session: AsyncSession, asset_id: uuid.UUID, name: str, content_type: str
+) -> AssetRow:
+    """Make a file that is already in its place known to the database."""
+    kind = KINDS[content_type]
+    info = await inspect(path_of(asset_id), kind)
+    asset = AssetRow(
+        id=asset_id,
+        name=name[:120],
+        kind=kind,
+        content_type=content_type,
+        width=info.width,
+        height=info.height,
+        duration_seconds=info.duration_seconds,
+    )
+    session.add(asset)
+    return asset
+
+
+async def thumbnail(asset: AssetRow) -> Path:
+    """A small picture of an image or of the first frame of a video, made when first asked for."""
+    path = settings.data_dir / "thumbnails" / f"{asset.id}.png"
+    if path.exists():
+        return path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Only this decoder reads the transparency of a WebM.
+    decoder = ["-c:v", "libvpx-vp9"] if asset.content_type == "video/webm" else []
+    unfinished = path.with_name(f"{uuid.uuid4()}.png")
+    try:
+        result = await run_process(
+            [
+                *("ffmpeg", "-v", "error", *decoder, "-i", str(path_of(asset.id))),
+                *("-vf", f"scale={THUMBNAIL_WIDTH}:-2", "-frames:v", "1", str(unfinished)),
+            ],
+            timeout=30,
+        )
+        if result.exit_code != 0:
+            raise BadFile("미리보기를 만들 수 없는 파일입니다")
+        # Renamed when it is whole, so a second request never reads half a picture.
+        unfinished.replace(path)
+    finally:
+        unfinished.unlink(missing_ok=True)
+    return path
 
 
 async def _write(upload: UploadFile, path: Path) -> None:

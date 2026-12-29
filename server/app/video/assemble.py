@@ -1,115 +1,203 @@
-"""Turn an approved plan into the first edit of the video.
+"""Turn an approved plan, its voice and its pictures into the first edit of the video.
 
-Nothing is generated yet, so every scene gets a placeholder: a coloured panel that says what should
-be there. A scene that has a real picture uses it instead.
+The voice decides all the times: a scene begins when its first word is said and stays until the next
+line begins. A scene without a picture gets a placeholder that says what should be there.
 """
 
+import uuid
 from collections.abc import Iterator
 
 from app.planning.schema import Plan, Scene, Slot
-from app.video.document import Layer, ShapeLayer, TextLayer, VideoDocument
+from app.production.narration import Narration, SpokenLine
+from app.production.shots import LIT, Shot
+from app.tables import AssetRow
+from app.video.document import (
+    AudioLayer,
+    ImageLayer,
+    Layer,
+    ShapeLayer,
+    TextLayer,
+    VideoDocument,
+    VideoLayer,
+)
 
 FPS = 30
 WIDTH, HEIGHT = 1080, 1920
 
-CARD_FRAMES = 24
-CARDS: dict[Slot, str] = {
-    "day1_problem": "Day One",
-    "day3_calm": "Day Three",
-    "day6_muscle": "Day Six",
-    "day10_feeling": "Day Ten",
-}
+# The look of the first published episode.
+ROOM, FLOOR, INK = "#93C5E3", "#86BAD9", "#17303B"
+FLOOR_TOP = 1440
+PANEL, MUSCLE = "#B4D7EC", "#F2994A"
 
-# Measured from the first published episode: 106 words in 34.8 seconds, cards included.
-WORDS_PER_SECOND = 3.3
-MIN_SCENE_FRAMES = 45
+CAPTION_SIZE, CARD_SIZE = 178, 330
+# In Oswald, a letter is about half as wide as it is high.
+LETTER_WIDTH = 0.5
+CAPTION_WIDTH = 1000
+CAPTION_TOP, CAPTION_UNDER_THE_BODY = 262, 1330
+CAPTION_TOPS: dict[Slot, int] = {"cta_follow": 1400, "cta_start": 172}
 
-INK, PAPER, MUSCLE = "#111111", "#F4F2EE", "#F2994A"
-PANEL_COLORS = {"image": "#D9D5CC", "video": "#C3CEDA"}
-
-
-def assemble(plan: Plan) -> VideoDocument:
-    layers: list[Layer] = []
-    start = 0
-    for scene in plan.scenes:
-        if scene.slot in CARDS:
-            layers.append(card(CARDS[scene.slot], start))
-            start += CARD_FRAMES
-        duration = scene_frames(scene.line)
-        layers.extend(placeholder(scene, start, duration))
-        layers.append(caption(scene, start, duration))
-        start += duration
-    return VideoDocument(width=WIDTH, height=HEIGHT, fps=FPS, background_color=PAPER, layers=layers)
+# A body that is cut anyway may be larger than the screen.
+CUT_BODY_WIDTH = 1242
+# The middle of a picture is a little below the middle of the screen, to make room for the caption.
+PICTURE_MIDDLE = HEIGHT / 2 + 120
+HIGHEST_PICTURE = 450
 
 
-def scene_frames(line: str) -> int:
-    """How long a scene lasts, which is as long as its line takes to say."""
-    return max(MIN_SCENE_FRAMES, round(len(line.split()) / WORDS_PER_SECOND * FPS))
+def assemble(
+    plan: Plan,
+    narration: Narration,
+    shots: dict[Slot, Shot],
+    pictures: dict[Slot, uuid.UUID],
+    files: dict[uuid.UUID, AssetRow],
+) -> VideoDocument:
+    # All captions are copies of one element, and so are all cards.
+    captions, cards = uuid.uuid4(), uuid.uuid4()
+    layers: list[Layer] = [room_floor(round(narration.end * FPS))]
+    later = [round(line.word_starts[0] * FPS) for line in narration.lines[1:]]
+    # The voice begins a moment after the video, which must not begin with an empty room.
+    starts, ends = [0, *later], [*later, round(narration.end * FPS)]
+    for line, start, end in zip(narration.lines, starts, ends, strict=True):
+        timing = {"start": start, "duration": max(1, end - start)}
+        if line.is_card:
+            layers.append(card(line, timing, cards))
+            continue
+        cut_edges = shots[line.slot].cut_edges if line.slot in shots else []
+        if line.slot in pictures:
+            asset = files[pictures[line.slot]]
+            layers.append(picture(line.slot, asset, place(asset, cut_edges), timing))
+        else:
+            layers.extend(placeholder(plan.scene(line.slot), timing))
+        layers.append(caption(line, caption_top(line.slot, cut_edges), timing, captions))
+    if narration.asset_id:
+        layers.append(voice(files[narration.asset_id]))
+    return VideoDocument(width=WIDTH, height=HEIGHT, fps=FPS, background_color=ROOM, layers=layers)
 
 
-def card(title: str, start: int) -> TextLayer:
-    return TextLayer(
-        name=title,
-        start=start,
-        duration=CARD_FRAMES,
-        x=0,
-        y=840,
-        width=WIDTH,
-        height=240,
-        text=title,
-        font_family="Oswald",
-        font_size=170,
-        color=INK,
-    )
-
-
-def caption(scene: Scene, start: int, duration: int) -> TextLayer:
-    return TextLayer(
-        name=f"{scene.slot} caption",
-        start=start,
+def room_floor(duration: int) -> ShapeLayer:
+    return ShapeLayer(
+        name="floor",
         duration=duration,
-        x=90,
-        y=1400,
-        width=WIDTH - 180,
-        height=330,
-        text=scene.line,
-        font_size=68,
-        font_weight=800,
+        y=FLOOR_TOP,
+        width=WIDTH,
+        height=HEIGHT - FLOOR_TOP,
+        color=FLOOR,
+        stroke_color=FLOOR,
+    )
+
+
+def card(line: SpokenLine, timing: dict[str, int], element_id: uuid.UUID) -> TextLayer:
+    """ "Day one." is said while "Day" and "One" fill the screen."""
+    return TextLayer(
+        name=f"{line.slot} card",
+        element_id=element_id,
+        **timing,
+        y=560,
+        width=WIDTH,
+        height=800,
+        text=line.text.rstrip(".").title().replace(" ", "\n"),
+        font_family="Oswald",
+        font_size=CARD_SIZE,
+        line_height=1.1,
         color=INK,
     )
 
 
-def placeholder(scene: Scene, start: int, duration: int) -> Iterator[Layer]:
-    timing = {"start": start, "duration": duration}
+def caption(line: SpokenLine, top: int, timing: dict[str, int], element_id: uuid.UUID) -> TextLayer:
+    """One word at a time, each at the moment it is said."""
+    longest = max(len(word) for word in line.words)
+    size = min(CAPTION_SIZE, int(CAPTION_WIDTH / (longest * LETTER_WIDTH)))
+    return TextLayer(
+        name=f"{line.slot} caption",
+        element_id=element_id,
+        **timing,
+        x=(WIDTH - CAPTION_WIDTH) / 2,
+        y=top,
+        width=CAPTION_WIDTH,
+        height=230,
+        text=line.text,
+        font_family="Oswald",
+        font_size=size,
+        color=INK,
+        padding_x=0,
+        word_starts=[max(0, round(at * FPS) - timing["start"]) for at in line.word_starts],
+    )
+
+
+def caption_top(slot: Slot, cut_edges: list[str]) -> int:
+    # A body that is cut by the top edge fills the place where the caption usually is.
+    body_at_the_top = "top" in cut_edges and "bottom" not in cut_edges
+    return CAPTION_TOPS.get(slot, CAPTION_UNDER_THE_BODY if body_at_the_top else CAPTION_TOP)
+
+
+def picture(
+    slot: Slot, asset: AssetRow, box: dict[str, float | str], timing: dict[str, int]
+) -> Layer:
+    common = {"name": slot, "asset_id": asset.id, **box, **timing}
+    if asset.kind == "image":
+        return ImageLayer(**common)
+    frames = frames_of(asset)
+    return VideoLayer(**common, source_frames=frames, loop=timing["duration"] > frames, volume=0)
+
+
+def place(asset: AssetRow, cut_edges: list[str]) -> dict[str, float | str]:
+    """Where a picture goes. Where the body is cut, the picture must touch the edge of the screen.
+
+    Otherwise a chest would end in the air.
+    """
+    fills_the_screen = {"x": 0, "y": 0, "width": WIDTH, "height": HEIGHT, "fit": "cover"}
+    if (asset.width, asset.height) == (WIDTH, HEIGHT) or {"top", "bottom"} <= set(cut_edges):
+        return fills_the_screen
+
+    width = CUT_BODY_WIDTH if cut_edges else WIDTH
+    height = width * asset.height / asset.width
+    if "top" in cut_edges:
+        y = 0
+    elif "bottom" in cut_edges:
+        y = HEIGHT - height
+    else:
+        y = max(HIGHEST_PICTURE, PICTURE_MIDDLE - height / 2)
+    return {"x": (WIDTH - width) / 2, "y": y, "width": width, "height": height, "fit": "contain"}
+
+
+def voice(asset: AssetRow) -> AudioLayer:
+    frames = frames_of(asset)
+    return AudioLayer(name="voice", asset_id=asset.id, duration=frames, source_frames=frames)
+
+
+def frames_of(asset: AssetRow) -> int:
+    return max(1, int(asset.duration_seconds * FPS))
+
+
+def placeholder(scene: Scene, timing: dict[str, int]) -> Iterator[Layer]:
     yield ShapeLayer(
         name=f"{scene.slot} panel",
         **timing,
         x=140,
-        y=300,
+        y=560,
         width=800,
         height=1000,
-        color=PANEL_COLORS[scene.form],
+        color=PANEL,
+        stroke_color=PANEL,
         border_radius=40,
     )
-    # Muscles are painted from Day 6 on, and the placeholder shows that too.
-    painted = scene.slot.startswith(("day6", "day10"))
     yield ShapeLayer(
         name=f"{scene.slot} figure",
         **timing,
         x=390,
-        y=400,
+        y=640,
         width=300,
         height=300,
         shape="ellipse" if scene.form == "image" else "triangle",
-        color=MUSCLE if painted else INK,
+        color=MUSCLE if scene.slot in LIT else INK,
+        stroke_color=MUSCLE if scene.slot in LIT else INK,
     )
     yield TextLayer(
         name=f"{scene.slot} note",
         **timing,
         x=180,
-        y=780,
+        y=1010,
         width=720,
-        height=460,
+        height=500,
         text=f"{scene.form} · {scene.shot} · {scene.camera_angle}\n\n{scene.picture}",
         font_size=36,
         font_weight=500,

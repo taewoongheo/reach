@@ -1,5 +1,6 @@
 """The job that moves a run forward, until it ends or needs a person."""
 
+import uuid
 from typing import Any
 
 from langgraph.graph.state import CompiledStateGraph
@@ -11,6 +12,7 @@ from app.llm.client import LLMClient
 from app.pipeline import runs
 from app.pipeline.runs import RunJob
 from app.pipeline.state import PipelineContext, PipelineState
+from app.production import scenes
 from app.tables import ContentRow, RunRow
 from app.video import renders
 
@@ -56,13 +58,18 @@ class PipelineExecutor:
 
     async def on_failed(self, payload: Payload, reason: str) -> None:
         job = RunJob.from_payload(payload)
-        await renders.abandon(job.run_id)
+        await close_unfinished_work(job.run_id)
         await runs.mark(job, "failed", reason)
 
     async def on_cancelled(self, payload: Payload, reason: str) -> None:
         job = RunJob.from_payload(payload)
-        await renders.abandon(job.run_id)
+        await close_unfinished_work(job.run_id)
         await runs.mark(job, "cancelled")
+
+
+async def close_unfinished_work(run_id: uuid.UUID) -> None:
+    await scenes.abandon(run_id)
+    await renders.abandon(run_id)
 
 
 def needs_work(snapshot: StateSnapshot, decision: dict[str, Any] | None) -> bool:

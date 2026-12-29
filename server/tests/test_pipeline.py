@@ -1,9 +1,10 @@
 import asyncio
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 
 import pytest
-from sqlalchemy import func, select, update
+from sqlalchemy import event, func, select, update
 
+from app.db import engine
 from app.jobs import queue
 from app.jobs.worker import Worker
 from app.pipeline import runs
@@ -16,9 +17,11 @@ from app.video import renders
 from app.video.renderer import RenderError
 from tests.fakes import ScriptedModel, StuckModel, client
 from tests.planning_samples import DEADLIFT, STUCK_POINTS
+from tests.production_samples import EPISODE
 
 OPTIONS = STUCK_POINTS.model_dump()
 GOOD = DEADLIFT.model_dump()
+SHOTS = EPISODE.model_dump()
 BAD = DEADLIFT.model_copy(update={"muscles": ["glutes"]}).model_dump()
 
 
@@ -79,7 +82,7 @@ async def test_a_plan_waits_for_a_person_and_continues_in_another_process(api):
     assert run["steps"][1]["model_use"]["output_tokens"] == 5
 
     assert (await decide(api, run_id, approved=True)).status_code == 202
-    await work(ScriptedModel())
+    await work(ScriptedModel(SHOTS))
     run = await read(api, run_id)
     assert run["status"] == "succeeded"
     assert step_names(run) == [
@@ -87,6 +90,8 @@ async def test_a_plan_waits_for_a_person_and_continues_in_another_process(api):
         "write_plan",
         "check_rules",
         "approve_plan",
+        "make_voice",
+        "write_shots",
         "make_assets",
         "assemble_video",
         "render_video",
@@ -98,7 +103,7 @@ async def test_an_approved_plan_becomes_a_video_file(api):
     run_id = await start(api)
     await work(ScriptedModel(OPTIONS, GOOD))
     await decide(api, run_id, approved=True)
-    await work(ScriptedModel())
+    await work(ScriptedModel(SHOTS))
 
     video_id = (await read(api, run_id))["video_id"]
     [render] = (await api.get(f"/videos/{video_id}/renders")).json()
@@ -117,7 +122,7 @@ async def test_rendering_again_after_a_failure_keeps_the_same_video(api, monkeyp
     await work(ScriptedModel(OPTIONS, GOOD))
     await decide(api, run_id, approved=True)
     monkeypatch.setattr(renders, "render_mp4", fail)
-    await work(ScriptedModel())
+    await work(ScriptedModel(SHOTS))
     run = await read(api, run_id)
     assert (run["status"], run["error"]) == ("failed", "no browser")
 
@@ -168,8 +173,8 @@ async def die_while_rendering(session, monkeypatch) -> None:
 
     monkeypatch.setattr(renders, "render_mp4", never_ends)
     async with open_checkpointer() as checkpointer:
-        working = asyncio.create_task(new_worker(checkpointer, ScriptedModel()).run_next())
-        await rendering.wait()
+        working = asyncio.create_task(new_worker(checkpointer, ScriptedModel(SHOTS)).run_next())
+        await asyncio.wait_for(rendering.wait(), timeout=10)
         working.cancel()
         with suppress(asyncio.CancelledError):
             await working
@@ -332,6 +337,78 @@ async def test_a_step_shows_what_the_model_was_asked(api):
     detail = (await api.get(f"/runs/{run_id}/steps/{step['id']}")).json()
     assert detail["output"]["draft"] == BAD
     assert "deadlift" in detail["llm_calls"][0]["prompt"]
+
+
+async def test_the_board_shows_every_run_with_its_own_results(api):
+    finished, waiting = await start(api), await start(api)
+    await work(ScriptedModel(OPTIONS, GOOD, OPTIONS, GOOD))
+    await decide(api, finished, approved=True)
+    await work(ScriptedModel(SHOTS))
+
+    board = (await api.get("/runs/board")).json()
+    assert board["runs"] == [await read(api, waiting), await read(api, finished)]
+    [newer, older] = board["runs"]
+    assert (newer["status"], newer["newest_render"]) == ("waiting", None)
+    assert older["newest_render"]["status"] == "succeeded"
+    assert older["finished_render_id"] == older["newest_render"]["id"]
+    assert board["summary"] == {
+        **{"making": 0, "waiting": 1, "stopped": 0},
+        **{"ready": 1, "published": 0},
+    }
+
+
+async def test_a_posted_content_leaves_the_board_but_not_the_history(api):
+    posted, other = await start(api), await start(api)
+    content_id = (await read(api, posted))["content_id"]
+    link = {"platform": "tiktok", "url": "https://www.tiktok.com/@liftcode/video/1"}
+    body = {"published_on": "2027-01-08", "links": [link]}
+    await api.post(f"/contents/{content_id}/posts", json=body)
+
+    board = (await api.get("/runs/board")).json()
+    assert [run["id"] for run in board["runs"]] == [other]
+    assert (board["summary"]["making"], board["summary"]["published"]) == (1, 1)
+    assert (await read(api, posted))["posts"][0]["url"] == link["url"]
+    assert len((await api.get("/runs")).json()) == 2
+
+
+async def test_a_content_that_is_made_again_is_on_the_board_once(api):
+    first = await start(api)
+    await api.post(f"/runs/{first}/cancel")
+    content_id = (await read(api, first))["content_id"]
+    second = (await api.post(f"/contents/{content_id}/runs")).json()["id"]
+
+    board = (await api.get("/runs/board")).json()
+    assert [run["id"] for run in board["runs"]] == [second]
+    assert (board["summary"]["making"], board["summary"]["stopped"]) == (1, 0)
+
+
+async def test_the_board_asks_as_much_for_many_runs_as_for_one(api):
+    async def count_queries() -> int:
+        with counted_queries() as queries:
+            await api.get("/runs/board")
+        return len(queries)
+
+    await start(api)
+    await work(ScriptedModel(OPTIONS, GOOD))
+    for_one = await count_queries()
+    await start(api)
+    await start(api)
+    await work(ScriptedModel(OPTIONS, GOOD, OPTIONS, GOOD))
+    assert await count_queries() == for_one
+
+
+@contextmanager
+def counted_queries():
+    queries = []
+
+    def remember(connection, cursor, statement, *_):
+        queries.append(statement)
+
+    event.listen(engine.sync_engine, "before_cursor_execute", remember)
+    try:
+        yield queries
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", remember)
 
 
 async def test_the_picture_of_the_pipeline_comes_from_the_graph(api):

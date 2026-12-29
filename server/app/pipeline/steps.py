@@ -6,7 +6,9 @@ from dataclasses import dataclass
 
 from langgraph.runtime import Runtime
 from langgraph.types import interrupt
+from sqlalchemy import select
 
+from app.config import settings
 from app.db import SessionLocal
 from app.llm.client import LLMClient
 from app.pipeline import runs
@@ -15,6 +17,10 @@ from app.planning import planner
 from app.planning.rules import check_plan
 from app.planning.schema import Plan, PlanDraft, StuckPoint, Violation
 from app.planning.template import build_plan
+from app.production import narration, scenes, shots
+from app.production.narration import Narration
+from app.production.shots import Shot
+from app.tables import AssetRow
 from app.video import renders, store
 from app.video.assemble import assemble
 
@@ -95,18 +101,47 @@ async def approve_plan(state: PipelineState, context: StepContext) -> PipelineSt
     return changes
 
 
-async def make_assets(state: PipelineState, context: StepContext) -> PipelineState:
-    """The place where each scene's image or video will be generated. Nothing is called yet.
+async def make_voice(state: PipelineState, context: StepContext) -> PipelineState:
+    """Comes before the pictures, because the voice decides how long each scene lasts."""
+    recording = await narration.record(context.run_id, Plan.model_validate(state["plan"]))
+    return {"narration": recording.model_dump(mode="json")}
 
-    A scene without a file gets a placeholder, so the rest of the pipeline already works.
-    """
-    plan = Plan.model_validate(state["plan"])
-    return {"assets": {scene.slot: None for scene in plan.scenes}}
+
+async def write_shots(state: PipelineState, context: StepContext) -> PipelineState:
+    """A step of its own, so trying `make_assets` again asks for exactly the same pictures."""
+    written = await shots.write_shots(
+        context.llm,
+        Plan.model_validate(state["plan"]),
+        Narration.model_validate(state["narration"]),
+        step_id=context.step_id,
+    )
+    return {"shots": {slot: shot.model_dump() for slot, shot in written.items()}}
+
+
+async def make_assets(state: PipelineState, context: StepContext) -> PipelineState:
+    """Make every scene. Without a key for the service, the scenes stay placeholders."""
+    files: dict[str, uuid.UUID | None] = await scenes.closing_scenes()
+    if settings.muse_api_key.get_secret_value():
+        voice = Narration.model_validate(state["narration"])
+        orders = {slot: Shot.model_validate(shot) for slot, shot in state["shots"].items()}
+        seconds = {slot: voice.seconds_of(slot) for slot in orders}
+        files |= await scenes.make_scenes(context.run_id, orders, seconds)
+    return {"assets": {slot: str(id) if id else None for slot, id in files.items()}}
 
 
 async def assemble_video(state: PipelineState, context: StepContext) -> PipelineState:
-    document = assemble(Plan.model_validate(state["plan"]))
+    voice = Narration.model_validate(state["narration"])
+    pictures = {slot: uuid.UUID(id) for slot, id in state["assets"].items() if id}
     async with SessionLocal() as session:
+        ids = [*pictures.values(), voice.asset_id]
+        rows = await session.scalars(select(AssetRow).where(AssetRow.id.in_(ids)))
+        document = assemble(
+            Plan.model_validate(state["plan"]),
+            voice,
+            {slot: Shot.model_validate(shot) for slot, shot in state["shots"].items()},
+            pictures,
+            {asset.id: asset for asset in rows},
+        )
         video_id = await store.create(session, context.run_id, document)
         await session.commit()
     return {"video_id": str(video_id)}

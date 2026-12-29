@@ -39,6 +39,8 @@ class LayerBase(Strict):
     height: Length
     rotation: float = Field(default=0, ge=-360, le=360)
     opacity: Ratio = 1
+    # Layers with the same one are copies of each other (see elements.py).
+    element_id: uuid.UUID | None = None
 
     @property
     def end(self) -> int:
@@ -100,6 +102,9 @@ class TextLayer(LayerBase):
     padding_x: float = Field(default=16, ge=0, le=400)
     padding_y: float = Field(default=8, ge=0, le=400)
     fade_in: Frame = 0
+    # Show one word at a time: the frame, counted from the layer's start, at which each word
+    # appears. The last one stands for all words that are left. Empty shows the whole text.
+    word_starts: list[Frame] = Field(default=[], max_length=200)
 
 
 class ShapeLayer(LayerBase):

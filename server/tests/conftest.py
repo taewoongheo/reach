@@ -12,6 +12,8 @@ SERVER_URL = os.environ.get("DATABASE_URL", "postgresql+psycopg://reach:reach@lo
 TEST_URL = make_url(SERVER_URL).set(database=TEST_DATABASE)
 os.environ["DATABASE_URL"] = TEST_URL.render_as_string(hide_password=False)
 os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="reach-test-")
+# These are stronger than the .env file. With real keys, every test run would cost money.
+os.environ |= {"MUSE_API_KEY": "", "GEMINI_API_KEY": ""}
 
 import pytest  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
