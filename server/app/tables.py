@@ -8,6 +8,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
 RunStatus = Literal["queued", "running", "waiting", "succeeded", "failed", "cancelled"]
+RenderStatus = Literal["queued", "running", "succeeded", "failed", "cancelled"]
 StepStatus = Literal["running", "waiting", "succeeded", "failed", "cancelled"]
 
 
@@ -17,6 +18,7 @@ class Base(DeclarativeBase):
         dict[str, Any]: JSONB,
         JobStatus: String(20),
         RunStatus: String(20),
+        RenderStatus: String(20),
         StepStatus: String(20),
     }
 
@@ -92,6 +94,47 @@ class RunStepRow(Base):
     output: Mapped[dict[str, Any] | None]
     error: Mapped[str | None]
     started_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    finished_at: Mapped[datetime | None]
+
+
+class VideoRow(Base):
+    """An edited video. What it looks like is in its revisions."""
+
+    __tablename__ = "videos"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    # One video per run, so a step that runs twice can't make a second one.
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("runs.id"), unique=True)
+    # Goes up with every change, undo and redo included. An edit names the version it was made on.
+    version: Mapped[int] = mapped_column(default=1)
+    # The revision that is shown now. Undo and redo only move this.
+    revision: Mapped[int] = mapped_column(default=1)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
+class VideoRevisionRow(Base):
+    __tablename__ = "video_revisions"
+
+    video_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("videos.id"), primary_key=True)
+    number: Mapped[int] = mapped_column(primary_key=True)
+    document: Mapped[dict[str, Any]]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class RenderRow(Base):
+    """One mp4 of a video. It keeps its own copy of the document, which may be edited meanwhile."""
+
+    __tablename__ = "renders"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    video_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("videos.id"), index=True)
+    version: Mapped[int]
+    document: Mapped[dict[str, Any]]
+    status: Mapped[RenderStatus] = mapped_column(default="queued")
+    progress: Mapped[float] = mapped_column(default=0.0)
+    error: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     finished_at: Mapped[datetime | None]
 
 

@@ -1,9 +1,11 @@
 import os
+import tempfile
 
 # The tests empty their tables, so they get a database of their own. Set before app is imported.
 TEST_DATABASE = "reach_test"
 SERVER_URL = os.environ.get("DATABASE_URL", "postgresql+psycopg://reach:reach@localhost:5432/reach")
 os.environ["DATABASE_URL"] = SERVER_URL.rsplit("/", 1)[0] + f"/{TEST_DATABASE}"
+os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="reach-test-")
 
 import pytest  # noqa: E402
 from httpx import ASGITransport, AsyncClient  # noqa: E402
