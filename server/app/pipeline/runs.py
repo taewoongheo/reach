@@ -10,16 +10,17 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Self
 
-from sqlalchemy import func, select, update
+from sqlalchemy import Select, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import SessionLocal
 from app.jobs import queue
+from app.pipeline.state import StepName
 from app.tables import ContentRow, RunRow, RunStatus, RunStepRow, StepStatus
 
 JOB_KIND = "pipeline.run"
 
-ACTIVE: tuple[RunStatus, ...] = ("queued", "running", "waiting")
+ACTIVE: tuple[RunStatus, ...] = ("queued", "running", "waiting", "paused")
 UNFINISHED: tuple[StepStatus, ...] = ("running", "waiting")
 
 
@@ -43,8 +44,18 @@ class RunJob:
         )
 
 
-async def start(session: AsyncSession, content: ContentRow) -> RunRow:
-    run = RunRow(id=uuid.uuid4(), content_id=content.id)
+async def start(
+    session: AsyncSession, content: ContentRow, stop_after: StepName | None = None
+) -> RunRow:
+    run = RunRow(id=uuid.uuid4(), content_id=content.id, stop_after=stop_after)
+    session.add(run)
+    await _enqueue(session, run.id)
+    return run
+
+
+async def start_experiment(session: AsyncSession, step: StepName, state: dict[str, Any]) -> RunRow:
+    """Run one step alone. `state` must already have what the step needs."""
+    run = RunRow(id=uuid.uuid4(), only_step=step, input=state)
     session.add(run)
     await _enqueue(session, run.id)
     return run
@@ -78,6 +89,31 @@ async def submit_decision(
     return True
 
 
+async def go_until(session: AsyncSession, run_id: uuid.UUID, step: StepName | None) -> bool:
+    """Say after which step the run pauses, or None for not at all. A run that stopped goes on.
+
+    Return False when it is over, or when the step is the one it just finished.
+    """
+    run = await session.scalar(select(RunRow).where(RunRow.id == run_id).with_for_update())
+    if run is None or run.only_step or run.status == "succeeded":
+        return False
+    if step is not None and step == await session.scalar(_last_finished_step(run_id)):
+        return False
+    run.stop_after = step
+    if await _move(session, run_id, from_statuses=("paused", "failed", "cancelled"), to="queued"):
+        await _enqueue(session, run_id)
+    return True
+
+
+async def has_to_pause(run_id: uuid.UUID) -> bool:
+    """Whether the step after which a person wants to look is the last one that finished."""
+    async with SessionLocal() as session:
+        stop_after = await session.scalar(select(RunRow.stop_after).where(RunRow.id == run_id))
+        return stop_after is not None and stop_after == await session.scalar(
+            _last_finished_step(run_id)
+        )
+
+
 async def retry(session: AsyncSession, run_id: uuid.UUID) -> bool:
     """Continue a stopped run from the step where it stopped."""
     if not await _move(session, run_id, from_statuses=("failed", "cancelled"), to="queued"):
@@ -90,7 +126,9 @@ async def cancel(session: AsyncSession, run_id: uuid.UUID) -> bool:
     run = await session.scalar(select(RunRow).where(RunRow.id == run_id).with_for_update())
     if run is None or run.status not in ACTIVE:
         return False
-    nobody_is_working = run.status == "waiting" or await queue.cancel(session, run.job_id)
+    nobody_is_working = run.status in ("waiting", "paused") or await queue.cancel(
+        session, run.job_id
+    )
     if nobody_is_working:
         await _settle(session, run_id, "cancelled")
     return True
@@ -137,6 +175,15 @@ async def finish_step(step_id: uuid.UUID, output: dict[str, Any]) -> None:
             .values(status="succeeded", output=output, finished_at=func.now())
         )
         await session.commit()
+
+
+def _last_finished_step(run_id: uuid.UUID) -> Select[tuple[str]]:
+    return (
+        select(RunStepRow.name)
+        .where(RunStepRow.run_id == run_id, RunStepRow.status == "succeeded")
+        .order_by(RunStepRow.started_at.desc())
+        .limit(1)
+    )
 
 
 async def _enqueue(

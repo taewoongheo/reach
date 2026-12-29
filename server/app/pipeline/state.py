@@ -1,8 +1,20 @@
 import uuid
 from dataclasses import dataclass
-from typing import Any, TypedDict
+from typing import Any, Literal, TypedDict
 
 from app.llm.client import LLMClient
+
+StepName = Literal[
+    "suggest_stuck_points",
+    "write_plan",
+    "check_rules",
+    "approve_plan",
+    "make_voice",
+    "write_shots",
+    "make_assets",
+    "assemble_video",
+    "render_video",
+]
 
 
 class PipelineState(TypedDict, total=False):
@@ -14,7 +26,7 @@ class PipelineState(TypedDict, total=False):
     exercise: str
     stuck_points: list[dict[str, Any]]
     chosen: int
-    draft: dict[str, Any]
+    draft: dict[str, Any] | None
     plan: dict[str, Any]
     violations: list[dict[str, Any]]
     # How many times the plan was written since a person last looked at it.

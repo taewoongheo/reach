@@ -6,9 +6,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
 from app.db import SessionDep
-from app.tables import ContentRow, RenderRow, RenderStatus, RunRow, VideoRow
+from app.tables import RenderRow, RenderStatus, RunRow, VideoRow
 from app.video import renders, store
 from app.video.document import VideoDocument
 from app.video.store import Video
@@ -106,15 +107,15 @@ async def read_render_file(id: uuid.UUID, session: SessionDep) -> FileResponse:
     path = renders.output_path(id)
     if render is None or render.status != "succeeded" or not path.exists():
         raise HTTPException(status_code=404, detail="완성된 영상이 없습니다")
-    exercise = await session.scalar(
-        select(ContentRow.exercise)
-        .join(RunRow, RunRow.content_id == ContentRow.id)
+    run = await session.scalar(
+        select(RunRow)
         .join(VideoRow, VideoRow.run_id == RunRow.id)
         .where(VideoRow.id == render.video_id)
+        .options(selectinload(RunRow.content))
     )
     # With a file name the answer is a download, so a link to it doesn't leave the page. A <video>
     # plays it all the same, and FileResponse answers the Range requests it needs to jump in time.
-    name = f"10 {exercise} days v{render.version}.mp4"
+    name = f"10 {run.exercise} days v{render.version}.mp4"
     return FileResponse(path, media_type="video/mp4", filename=name)
 
 

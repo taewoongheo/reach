@@ -30,7 +30,7 @@ export function ContentTitle({ run }: { run: RunDetail }) {
       </span>
       <time
         dateTime={run.created_at}
-        className="text-muted-foreground text-xs group-data-far/board:hidden"
+        className="text-muted-foreground text-xs whitespace-nowrap group-data-far/board:hidden"
       >
         {formatDateTime(run.created_at)}
       </time>
@@ -64,7 +64,9 @@ export function Title({
           days?
         </span>
       </h2>
-      <div className="mt-4 flex min-h-7 items-center gap-3">{children}</div>
+      <div className="mt-4 flex min-h-7 flex-wrap items-center gap-x-3 gap-y-2">
+        {children}
+      </div>
     </header>
   );
 }

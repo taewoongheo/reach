@@ -1,6 +1,11 @@
 "use client";
 
-import { CalendarDays, Clapperboard, History } from "lucide-react";
+import {
+  CalendarDays,
+  Clapperboard,
+  FlaskConical,
+  History,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -8,6 +13,7 @@ import { cn } from "@/lib/utils";
 
 const MENU = [
   { href: "/", label: "제작", icon: Clapperboard },
+  { href: "/experiments", label: "실험", icon: FlaskConical },
   {
     href: "/calendar",
     label: "캘린더",

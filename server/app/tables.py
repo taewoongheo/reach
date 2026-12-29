@@ -2,12 +2,12 @@ import uuid
 from datetime import date, datetime
 from typing import Any, Literal
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, UniqueConstraint, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
-RunStatus = Literal["queued", "running", "waiting", "succeeded", "failed", "cancelled"]
+RunStatus = Literal["queued", "running", "waiting", "paused", "succeeded", "failed", "cancelled"]
 Platform = Literal["tiktok", "youtube", "instagram"]
 AssetKind = Literal["image", "video", "audio"]
 GenerationStatus = Literal["running", "succeeded", "failed", "cancelled"]
@@ -104,14 +104,28 @@ class PostRow(Base):
 
 
 class RunRow(Base):
-    """One pass of a content through the pipeline. "waiting" means a person has to decide."""
+    """One pass of a content through the pipeline, or an experiment with a single step.
+
+    "waiting" means a person has to decide, and "paused" that it got as far as it was told to go.
+    """
 
     __tablename__ = "runs"
-    # The order of the history page. The id decides between runs of the same moment.
-    __table_args__ = (Index("ix_runs_created_at_id", "created_at", "id"),)
+    __table_args__ = (
+        # The order of the history page. The id decides between runs of the same moment.
+        Index("ix_runs_created_at_id", "created_at", "id"),
+        CheckConstraint(
+            "(content_id IS NULL) = (only_step IS NOT NULL AND input IS NOT NULL)",
+            name="runs_content_or_experiment",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    content_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("contents.id"), index=True)
+    content_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("contents.id"), index=True)
+    # An experiment has no content, but the step it runs and the state it gives to that step.
+    only_step: Mapped[str | None]
+    input: Mapped[dict[str, Any] | None]
+    # The step after which the run pauses.
+    stop_after: Mapped[str | None]
     # The job that is doing the work now, or did it last.
     job_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("jobs.id"))
     status: Mapped[RunStatus] = mapped_column(default="queued")
@@ -120,8 +134,15 @@ class RunRow(Base):
     finished_at: Mapped[datetime | None]
 
     # Loading must be asked for in the query: async code can't load on first access.
-    content: Mapped[ContentRow] = relationship(lazy="raise", back_populates="runs")
+    content: Mapped[ContentRow | None] = relationship(lazy="raise", back_populates="runs")
     steps: Mapped[list["RunStepRow"]] = relationship(lazy="raise", order_by="RunStepRow.started_at")
+
+    @property
+    def exercise(self) -> str:
+        """Empty for an experiment with a step that doesn't need to know it."""
+        if self.content:
+            return self.content.exercise
+        return self.input.get("exercise") or self.input.get("plan", {}).get("exercise", "")
 
 
 class RunStepRow(Base):

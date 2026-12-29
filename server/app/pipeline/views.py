@@ -7,10 +7,11 @@ from typing import Any
 from sqlalchemy import Select, func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import InstrumentedAttribute
+from sqlalchemy.orm import InstrumentedAttribute, selectinload
 
 from app.pipeline.schema import (
     BoardSummary,
+    Experiment,
     ModelUse,
     RenderSummary,
     RunDetail,
@@ -19,6 +20,8 @@ from app.pipeline.schema import (
     SceneView,
     StepView,
 )
+from app.pipeline.state import StepName
+from app.pipeline.steps import STEPS
 from app.tables import (
     ContentRow,
     GenerationRow,
@@ -30,11 +33,17 @@ from app.tables import (
     VideoRow,
 )
 
+# What `detail` reads from a run. Async code must load it together with the run.
+EVERYTHING = (
+    selectinload(RunRow.content).selectinload(ContentRow.posts),
+    selectinload(RunRow.steps),
+)
+
 
 def summary(run: RunRow) -> RunSummary:
     return RunSummary(
         id=run.id,
-        exercise=run.content.exercise,
+        exercise=run.exercise,
         status=run.status,
         error=run.error,
         created_at=run.created_at,
@@ -57,6 +66,15 @@ async def details(session: AsyncSession, runs: list[RunRow]) -> list[RunDetail]:
     return [detail(run, model_use, scenes[run.id], renders[run.id]) for run in runs]
 
 
+async def experiments(session: AsyncSession, runs: list[RunRow]) -> list[Experiment]:
+    shown = []
+    for run, view in zip(runs, await details(session, runs), strict=True):
+        needed = STEPS[run.only_step].input
+        given = needed.arrange(needed.pick(run.input))
+        shown.append(Experiment(**dict(view), input=given))
+    return shown
+
+
 def detail(
     run: RunRow,
     model_use: dict[uuid.UUID, ModelUse],
@@ -68,7 +86,9 @@ def detail(
     return RunDetail(
         **summary(run).model_dump(),
         content_id=run.content_id,
-        posts=run.content.posts,
+        only_step=run.only_step,
+        stop_after=run.stop_after,
+        posts=run.content.posts if run.content else [],
         steps=[
             StepView(
                 id=step.id,
@@ -103,7 +123,7 @@ async def count_contents(session: AsyncSession, unpublished: Select) -> BoardSum
     return BoardSummary(
         making=count.get("queued", 0) + count.get("running", 0),
         waiting=count.get("waiting", 0),
-        stopped=count.get("failed", 0) + count.get("cancelled", 0),
+        stopped=sum(count.get(status, 0) for status in ("paused", "failed", "cancelled")),
         ready=count.get("succeeded", 0),
         published=published,
     )
@@ -116,7 +136,7 @@ def newest_unpublished_runs() -> Select[tuple[RunRow]]:
         .ext(distinct_on(RunRow.content_id))
         .order_by(RunRow.content_id, RunRow.created_at.desc(), RunRow.id.desc())
     )
-    unpublished = ~RunRow.content.has(ContentRow.posts.any())
+    unpublished = RunRow.content.has(~ContentRow.posts.any())
     return select(RunRow).where(RunRow.id.in_(newest), unpublished)
 
 
@@ -126,6 +146,16 @@ def latest_results(steps: list[RunStepRow]) -> dict[str, Any]:
     for step in steps:
         results |= step.output or {}
     return results
+
+
+def state_before(run: RunRow, step: StepName) -> dict[str, Any]:
+    """What the pipeline knew when the step last began, or knows now if it hasn't yet."""
+    earlier = run.steps
+    for index, execution in enumerate(run.steps):
+        if execution.name == step:
+            earlier = run.steps[:index]
+    given = {"exercise": run.exercise} if run.content else run.input
+    return given | latest_results(earlier)
 
 
 async def load_model_use(

@@ -4,6 +4,9 @@ import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { boardUrl } from "@/features/board/selection";
+import { experimentsUrl } from "@/features/experiments/url";
+import { videoTitle } from "@/features/runs/labels";
+import type { RunDetail } from "@/features/runs/queries";
 import {
   isRendering,
   renderFileUrl,
@@ -13,7 +16,8 @@ import {
 
 import { useEditor } from "./editor-context";
 
-export function EditorHeader({ title }: { title: string }) {
+/** `run` is what made the video. It is undefined while it loads. */
+export function EditorHeader({ run }: { run: RunDetail | undefined }) {
   const { session, document, saved, replacing, problem } = useEditor();
   const unsaved = document !== saved.document;
 
@@ -22,13 +26,24 @@ export function EditorHeader({ title }: { title: string }) {
       <Button
         variant="ghost"
         size="icon"
-        aria-label="제작 화면으로"
+        aria-label={run?.only_step ? "실험으로" : "제작 화면으로"}
         nativeButton={false}
-        render={<Link href={boardUrl(saved.run_id, "render_video")} />}
+        render={
+          <Link
+            href={
+              run?.only_step
+                ? experimentsUrl(run.only_step)
+                : boardUrl(saved.run_id, "render_video")
+            }
+          />
+        }
       >
         <ArrowLeft />
       </Button>
-      <h1 className="min-w-0 truncate text-sm font-semibold">{title}</h1>
+      <h1 className="min-w-0 truncate text-sm font-semibold">
+        {run?.only_step && "실험 · "}
+        {run && videoTitle(run.exercise)}
+      </h1>
       <span role="status" className="text-muted-foreground shrink-0 text-xs">
         {problem ? "저장 안 됨" : unsaved ? "저장 중…" : "저장됨"}
       </span>

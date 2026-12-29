@@ -1,20 +1,12 @@
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
-import {
-  FORM_LABELS,
-  SLOT_LABELS,
-  STEP_STATUS_LABELS,
-} from "@/features/runs/labels";
-import { PlanReview } from "@/features/runs/plan-review";
-import {
-  isWorking,
-  type RunDetail,
-  type StepView,
-} from "@/features/runs/queries";
-import { SceneList } from "@/features/runs/scene-list";
-import { SceneThumbnail } from "@/features/runs/scene-thumbnail";
-import { listScenes } from "@/features/runs/scenes";
+import { FORM_LABELS, SLOT_LABELS, STEP_STATUS_LABELS } from "./labels";
+import { PlanReview } from "./plan-review";
+import { isWorking, type RunDetail, type StepView } from "./queries";
+import { SceneList } from "./scene-list";
+import { SceneThumbnail } from "./scene-thumbnail";
+import { listScenes } from "./scenes";
 import { VideoResult } from "@/features/video/video-result";
 import { API_URL } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
@@ -23,7 +15,7 @@ type ResultProps = {
   run: RunDetail;
   execution: StepView;
   /** Called when a person has decided, and the work goes on somewhere else. */
-  onDecided: () => void;
+  onDecided?: () => void;
 };
 
 /** What a step made, in a form a person can read or use. */
@@ -113,6 +105,7 @@ function Approval({ run, execution, onDecided }: ResultProps) {
           stepId={execution.id}
           stuckPoints={run.stuck_points}
           chosen={run.chosen}
+          stopAfter={run.stop_after}
           onDecided={onDecided}
         />
       )}

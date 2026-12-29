@@ -116,6 +116,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/runs/{id}/go": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Go
+         * @description Set how far the run may go. One that is paused, failed or cancelled goes on.
+         */
+        post: operations["go_runs__id__go_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/runs/{id}/retry": {
         parameters: {
             query?: never;
@@ -144,6 +164,67 @@ export interface paths {
         put?: never;
         /** Cancel */
         post: operations["cancel_runs__id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/experiments/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Steps
+         * @description The steps that can be tried, and what their input has to look like.
+         */
+        get: operations["list_steps_experiments_steps_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/experiments/input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Input
+         * @description What a step was given when it last ran in this run, or as much of it as there is by now.
+         */
+        get: operations["read_input_experiments_input_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/experiments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Experiments
+         * @description The experiments with one step, newest first.
+         */
+        get: operations["list_experiments_experiments_get"];
+        put?: never;
+        /** Create Experiment */
+        post: operations["create_experiment_experiments_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -670,7 +751,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "queued" | "running" | "waiting" | "succeeded" | "failed" | "cancelled";
+            status: "queued" | "running" | "waiting" | "paused" | "succeeded" | "failed" | "cancelled";
             /**
              * Created At
              * Format: date-time
@@ -693,6 +774,67 @@ export interface components {
             chosen: number;
             /** Feedback */
             feedback?: string | null;
+        };
+        /** Experiment */
+        Experiment: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Exercise */
+            exercise: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "waiting" | "paused" | "succeeded" | "failed" | "cancelled";
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Content Id */
+            content_id: string | null;
+            /** Only Step */
+            only_step: ("suggest_stuck_points" | "write_plan" | "check_rules" | "approve_plan" | "make_voice" | "write_shots" | "make_assets" | "assemble_video" | "render_video") | null;
+            /** Stop After */
+            stop_after: ("suggest_stuck_points" | "write_plan" | "check_rules" | "approve_plan" | "make_voice" | "write_shots" | "make_assets" | "assemble_video" | "render_video") | null;
+            /** Posts */
+            posts: components["schemas"]["Post"][];
+            /** Steps */
+            steps: components["schemas"]["StepView"][];
+            /** Stuck Points */
+            stuck_points: components["schemas"]["StuckPoint"][];
+            /** Chosen */
+            chosen: number | null;
+            plan: components["schemas"]["Plan"] | null;
+            /** Violations */
+            violations: components["schemas"]["Violation"][];
+            narration: components["schemas"]["Narration"] | null;
+            /** Shots */
+            shots: {
+                [key: string]: components["schemas"]["Shot"];
+            };
+            /** Scenes */
+            scenes: components["schemas"]["SceneView"][];
+            /** Assets */
+            assets: {
+                [key: string]: string | null;
+            };
+            /** Video Id */
+            video_id: string | null;
+            newest_render: components["schemas"]["RenderSummary"] | null;
+            /** Finished Render Id */
+            finished_render_id: string | null;
+            /** Input */
+            input: {
+                [key: string]: unknown;
+            };
         };
         /** Failed */
         Failed: {
@@ -729,10 +871,16 @@ export interface components {
         };
         /** GraphEdge */
         GraphEdge: {
-            /** Source */
-            source: string;
-            /** Target */
-            target: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "suggest_stuck_points" | "write_plan" | "check_rules" | "approve_plan" | "make_voice" | "write_shots" | "make_assets" | "assemble_video" | "render_video";
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "suggest_stuck_points" | "write_plan" | "check_rules" | "approve_plan" | "make_voice" | "write_shots" | "make_assets" | "assemble_video" | "render_video";
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -925,6 +1073,20 @@ export interface components {
             /** Scheduled On */
             scheduled_on?: string | null;
         };
+        /** NewExperiment */
+        NewExperiment: {
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "suggest_stuck_points" | "write_plan" | "check_rules" | "approve_plan" | "make_voice" | "write_shots" | "make_assets" | "assemble_video" | "render_video";
+            /** Input */
+            input: {
+                [key: string]: unknown;
+            };
+            /** Run Id */
+            run_id?: string | null;
+        };
         /** NewPosts */
         NewPosts: {
             /**
@@ -939,6 +1101,8 @@ export interface components {
         NewRun: {
             /** Exercise */
             exercise: string;
+            /** Stop After */
+            stop_after?: ("suggest_stuck_points" | "write_plan" | "check_rules" | "approve_plan" | "make_voice" | "write_shots" | "make_assets" | "assemble_video" | "render_video") | null;
         };
         /** OnVersion */
         OnVersion: {
@@ -948,7 +1112,7 @@ export interface components {
         /** PipelineGraph */
         PipelineGraph: {
             /** Steps */
-            steps: string[];
+            steps: ("suggest_stuck_points" | "write_plan" | "check_rules" | "approve_plan" | "make_voice" | "write_shots" | "make_assets" | "assemble_video" | "render_video")[];
             /** Edges */
             edges: components["schemas"]["GraphEdge"][];
         };
@@ -1087,7 +1251,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "queued" | "running" | "waiting" | "succeeded" | "failed" | "cancelled";
+            status: "queued" | "running" | "waiting" | "paused" | "succeeded" | "failed" | "cancelled";
             /** Error */
             error: string | null;
             /**
@@ -1097,11 +1261,12 @@ export interface components {
             created_at: string;
             /** Finished At */
             finished_at: string | null;
-            /**
-             * Content Id
-             * Format: uuid
-             */
-            content_id: string;
+            /** Content Id */
+            content_id: string | null;
+            /** Only Step */
+            only_step: ("suggest_stuck_points" | "write_plan" | "check_rules" | "approve_plan" | "make_voice" | "write_shots" | "make_assets" | "assemble_video" | "render_video") | null;
+            /** Stop After */
+            stop_after: ("suggest_stuck_points" | "write_plan" | "check_rules" | "approve_plan" | "make_voice" | "write_shots" | "make_assets" | "assemble_video" | "render_video") | null;
             /** Posts */
             posts: components["schemas"]["Post"][];
             /** Steps */
@@ -1143,7 +1308,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "queued" | "running" | "waiting" | "succeeded" | "failed" | "cancelled";
+            status: "queued" | "running" | "waiting" | "paused" | "succeeded" | "failed" | "cancelled";
             /** Error */
             error: string | null;
             /**
@@ -1168,7 +1333,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "queued" | "running" | "waiting" | "succeeded" | "failed" | "cancelled";
+            status: "queued" | "running" | "waiting" | "paused" | "succeeded" | "failed" | "cancelled";
             /** Error */
             error: string | null;
             /**
@@ -1494,6 +1659,18 @@ export interface components {
             /** Llm Calls */
             llm_calls: components["schemas"]["LLMCallView"][];
         };
+        /** StepFormat */
+        StepFormat: {
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "suggest_stuck_points" | "write_plan" | "check_rules" | "approve_plan" | "make_voice" | "write_shots" | "make_assets" | "assemble_video" | "render_video";
+            /** Input Schema */
+            input_schema: {
+                [key: string]: unknown;
+            };
+        };
         /** StepView */
         StepView: {
             /**
@@ -1758,6 +1935,14 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** Until */
+        Until: {
+            /**
+             * Step
+             * @description The step after which to pause. None: go to the end
+             */
+            step: ("suggest_stuck_points" | "write_plan" | "check_rules" | "approve_plan" | "make_voice" | "write_shots" | "make_assets" | "assemble_video" | "render_video") | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1931,7 +2116,7 @@ export interface operations {
         parameters: {
             query?: {
                 exercise?: string;
-                status?: ("queued" | "running" | "waiting" | "succeeded" | "failed" | "cancelled") | null;
+                status?: ("queued" | "running" | "waiting" | "paused" | "succeeded" | "failed" | "cancelled") | null;
                 /** @description The last run already seen */
                 before?: string | null;
                 limit?: number;
@@ -2144,6 +2329,41 @@ export interface operations {
             };
         };
     };
+    go_runs__id__go_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Until"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     retry_runs__id__retry_post: {
         parameters: {
             query?: never;
@@ -2193,6 +2413,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_steps_experiments_steps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepFormat"][];
+                };
+            };
+        };
+    };
+    read_input_experiments_input_get: {
+        parameters: {
+            query: {
+                step: "suggest_stuck_points" | "write_plan" | "check_rules" | "approve_plan" | "make_voice" | "write_shots" | "make_assets" | "assemble_video" | "render_video";
+                run_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_experiments_experiments_get: {
+        parameters: {
+            query: {
+                step: "suggest_stuck_points" | "write_plan" | "check_rules" | "approve_plan" | "make_voice" | "write_shots" | "make_assets" | "assemble_video" | "render_video";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Experiment"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_experiment_experiments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewExperiment"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Experiment"];
                 };
             };
             /** @description Validation Error */

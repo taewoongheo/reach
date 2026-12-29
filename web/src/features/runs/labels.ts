@@ -8,6 +8,7 @@ export const RUN_STATUS_LABELS: Record<RunStatus, string> = {
   queued: "대기 중",
   running: "진행 중",
   waiting: "승인 필요",
+  paused: "일시 정지",
   succeeded: "완료",
   failed: "실패",
   cancelled: "취소됨",
