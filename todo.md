@@ -1,160 +1,323 @@
-# Todo
+# 할 일
 
-Features for each step of the reach spec. Completion criteria and details live in the spec.
+reach가 할 일을 파이프라인 순서로 적었습니다. 2026-12-28에 쇼츠 1편 제작 과정을 바탕으로 다시 정리했고, 이전의 S0~S13 단계 목록을 대신합니다. 2026-12-29에 정한 첫 구현 범위는 "지금 만드는 것"에 있습니다.
 
-## S0 · Project skeleton
+## 목적지
 
-- [x] Backend and frontend repository structure
+- **루프:** 콘텐츠의 결과를 분석해 다음 기획을 세우고, 만들고, 다시 결과를 확인한다.
+- **여러 포맷과 플랫폼:** 영상뿐 아니라 슬라이드와 글을 여러 플랫폼에서 운영한다.
+
+사람들이 반응하는 것은 계속 바뀌므로 정해진 정답이 없습니다. reach가 사 주는 것은 정답이 아니라 시도 횟수이고, 시도 한 번을 싸고 빠르게 만드는 것이 목표입니다.
+
+## 파이프라인
+
+```
+수집 → 분석 → 기획 → 제작 → 렌더 → 업로드
+ ↑                                      │
+ └────── 성과와 판정이 다시 들어옴 ─────┘
+```
+
+| 단계 | 하는 일 | 언어 | 상태 |
+| --- | --- | --- | --- |
+| 1. 수집 | 참고 계정, 내 게시물, 커뮤니티 글, 운동 지식을 모아 저장 | Python | 다음 |
+| 2. 분석 | 태그 붙이기, 영상 특징 재기, 댓글 분류, 성과 통계 | Python | 다음 |
+| 3. 기획 | 막힘 후보, 대본, 장면표. 재료 꺼내기(RAG)와 예측 기록은 다음 | Python | **지금** |
+| 4. 제작 | 소재 생성, 편집본 조립, AI 편집. 음성과 소재 검수는 다음 | Python | **지금** (소재 생성은 자리만) |
+| 5. 렌더 | 편집본을 영상이나 이미지로 | Node | **지금** |
+| 6. 업로드 | 게시, 예측과 실제 비교 | Python | 손으로. 주소와 성과를 적는 화면은 지금 |
+
+실제로 올리는 영상은 소재 생성과 편집 표시(점, 선, 흔들림), 배경 제거를 옮길 때까지 swolo, swolo-edit 스킬과 기존 편집기로 만듭니다.
+
+## 구조
+
+- **Python:** 파이프라인과 분석. LLM과 분석 쪽 도구가 Python에 모여 있다.
+- **Node:** 대시보드(Next.js)와 렌더러(Remotion). 그리는 코드가 React라 Node는 뺄 수 없다.
+- **둘 사이:** Python이 시키고 Node가 결과를 돌려주는 한 방향. 렌더와 편집 도구 호출뿐이다. 대시보드는 브라우저에서 Python API를 직접 부른다.
+- **치르는 값:** 서버 쪽 실행 환경이 둘이 된다.
+
+| 선택 | 내용 | 상태 |
+| --- | --- | --- |
+| 본체 | Python, FastAPI, PostgreSQL | 정함 |
+| 대시보드 | Next.js | 정함 |
+| 렌더러 | Remotion (Node) | 정함 |
+| 제작 흐름 | LangGraph, PostgreSQL 체크포인트 | 정함. 제작을 열 때 |
+| 편집 도구 노출 | MCP | 정함. 제작을 열 때 |
+| 실행 위치 | Python 서버와 렌더러는 이 Mac에서 바로 실행, PostgreSQL만 Docker | 정함. 컨테이너에는 Claude 로그인, Node, 크롬이 없음 |
+| 오래 걸리는 일 | API 서버와 따로 도는 Python 작업자가 PostgreSQL 대기열에서 꺼내 처리 | 정함. API 서버가 다시 떠도 작업이 이어짐 |
+| Python에서 Node 부르기 | 작업자가 렌더 명령을 실행 | 정함. 여러 편을 동시에 렌더하게 되면 다시 정함 |
+| 모델 호출 | Claude 구독을 CLI(`claude -p`)로. 호출하는 곳은 하나로 모아 바꿀 수 있게 | 정함. 외부 API는 꼭 필요한 곳에만 |
+| 화면 스타일 | shadcn/ui, 모노크롬(흰 바탕, 검은 버튼, 얇은 선) | 정함 |
+| 뜻으로 찾기 | pgvector | 제안(미확정) |
+| 이미지와 영상 생성 | Muse API | 제안(미확정). API 결과가 웹에서 뽑은 것과 같은 품질인지 확인 필요 |
+| 승인 화면 | 대시보드 | 정함. Telegram은 나중 |
+| 수집 도구 | Monid (1편에서 사용) | 제안(미확정) |
+| 영상 편집기 | content-studio의 편집기를 옮긴다 | 정함. 1편 편집기의 표시와 배경 제거는 나중에 옮김 |
+| LLM을 직접 올리기 | 하지 않음 | 정함. 이 규모에서는 API가 싸다 |
+
+## 지금 만드는 것 (2026-12-29)
+
+주제를 넣으면 기획안이 나오고, 승인하면 시험용 도형 영상이 나오며, 그 편집본을 손이나 AI로 고칠 수 있는 데까지입니다. **기획이 제대로 나오는지 확인하는 것이 먼저**라서 기획을 앞에 둡니다.
+
+```
+주제 → 막힘 후보 → 대본·장면표 → 규칙 검사 → [사람 승인] → 소재 생성 → 편집본 조립 → 렌더 → mp4
+                        ↑              │            │        (자리만, 도형)
+                        └─ 어긴 규칙 ──┘            │
+                        └───── 고칠 점과 함께 반려 ─┘
+```
+
+정한 범위:
+
+- 기획 대상은 "What happens after 10 {운동} days?" 시리즈만. swolo 스킬의 템플릿과 대사 규칙이 기준이다
+- 멈추는 곳은 기획 승인 한 번. 승인 화면에서 막힘 후보를 바꿔 다시 기획할 수 있다
+- 조사와 RAG는 이번에 없다. 유저 언어 없이 모델이 아는 것만으로 기획하므로, 막힘 고르기가 가장 약할 것으로 본다
+- 소재 생성 노드는 외부 API를 부르지 않고 도형을 돌려준다. 음성이 없으므로 장면 길이는 단어 수로 계산한다(1편 실측 초당 약 3단어)
+- 캘린더에는 게시 예정과 게시한 것, 손으로 적는 성과 숫자. 기록에는 실행마다 단계별 결과, 프롬프트, 걸린 시간, 토큰
+- 빠진 것: 수집, 분석, RAG, 음성, 소재 검수, 자동 업로드, 성과 자동 수집, 슬라이드, 로그인, 배포
+
+### 만드는 순서
+
+1. **바탕**
+   - [ ] Python 서버를 Mac에서 실행하고 Docker에는 PostgreSQL만 둔다
+   - [ ] 작업 대기열과 작업자. 작업자가 중간에 죽으면 다른 실행이 이어받는다
+   - [ ] Claude CLI 호출 계층: 정해진 형식의 답, 시간 초과, 재시도, 토큰과 시간 기록
+   - [ ] 대시보드 틀: 제작, 캘린더, 편집기, 기록
+   - 끝: 화면에서 넣은 작업이 처리되는 중에 API 서버를 다시 띄워도 끝까지 간다
+2. **기획**
+   - [ ] LangGraph로 막힘 후보 → 대본·장면표 → 규칙 검사 → 승인 대기
+   - [ ] 셀 수 있는 규칙은 코드로 검사한다: 장면 11개, 영상은 정해진 네 칸만, 한 문장 15단어 이하, 고정 문구, 쓰지 않는 말, 훅과 Day 3-2의 카메라. 어기면 어느 칸인지 돌려주고 다시 쓴다(횟수 상한)
+   - [ ] 기획안 화면: 막힘 후보, 대본, 장면표, 승인, 고칠 점을 적어 반려
+   - 끝: 운동 3개의 기획안이 규칙 검사를 통과하고, 서버와 작업자를 껐다 켠 뒤에도 승인하면 이어진다
+3. **진행 시각화**
+   - [ ] 단계 그래프: 대기, 진행 중, 승인 대기, 완료, 실패. 단계를 누르면 결과와 프롬프트, 토큰, 시간
+   - [ ] 실패한 단계부터 다시 실행, 실행 중단
+   - 끝: 일부러 실패시킨 단계만 다시 돌고 앞 단계는 다시 돌지 않는다
+4. **편집본과 렌더**
+   - [ ] 영상 편집본 형식을 Pydantic으로 정의하고 TS 타입은 자동 생성한다
+   - [ ] 도형 소재와 자막으로 편집본을 조립하고 Remotion으로 mp4를 만든다
+   - 끝: 기획을 승인하면 장면 11개와 카드 4개가 있는 mp4가 화면에서 재생된다
+5. **편집기**
+   - [ ] content-studio의 편집기를 옮긴다: 미리보기, 타임라인, 요소 편집, 되돌리기, 내보내기
+   - [ ] 같은 편집본을 두 곳에서 고치면 나중 것이 앞의 것을 덮어쓰지 않는다(판 번호 확인)
+   - 끝: 편집기 미리보기의 한 프레임과 mp4의 같은 프레임이 같다
+6. **AI 편집**
+   - [ ] 편집본 읽기, 고치기, 프레임 보기를 MCP 도구로 만들고 Claude CLI가 부르게 한다
+   - [ ] 편집기 옆 대화창. 진행 상황을 바로 보여 주고, AI가 고친 것은 되돌리기 한 번으로 취소된다
+   - 끝: "Day 1 자막을 크게" 같은 명령이 그 요소만 바꾼다
+7. **캘린더와 기록**
+   - [ ] 날짜에 콘텐츠를 놓고, 올린 뒤 주소와 성과를 적는다
+   - [ ] 실행 기록을 찾아 다시 본다
+
+## 단계마다 남길 이야기
+
+기능이 돌아가는 것만으로는 끝이 아닙니다. 단계마다 아래를 남겨야 끝입니다.
+
+- [ ] 전: 바꾸기 전의 숫자
+- [ ] 원인: 숫자와 기록에서 찾은 문제 하나
+- [ ] 바꾼 것: 그 문제에 넣은 장치 하나
+- [ ] 후: 같은 조건에서 다시 잰 숫자 (3회 이상, 범위와 함께)
+- [ ] 기록: 글 한 편
+
+핵심 지표는 내가 고치거나 반려한 비율입니다. 전체와 이유별(주제, 훅, 말투, 구도, 소재, 색, 사실 오류)로 봅니다. 효과가 없었던 변경도 숫자로 이유를 설명하면 인정합니다.
+
+## 0. 뼈대 (완료)
+
+- [x] 백엔드와 프론트엔드 저장소 구조
 - [x] PostgreSQL (docker compose)
-- [x] Slide document schema (Pydantic) and generated TS types
-- [x] API to save and load slide documents
+- [x] 슬라이드 문서 형식(Pydantic)과 자동 생성한 TS 타입
+- [x] 슬라이드 문서를 저장하고 불러오는 API
 
-**Needs:** uv, FastAPI, Pydantic, PostgreSQL, Docker Compose, OpenAPI
+## 공통
 
-## S1 · Slide renderer and export
+### 기록 (가장 먼저, 손으로 만드는 동안에도)
 
-- [ ] Slide document → HTML/CSS → PNG (Playwright)
-- [ ] Export multiple slides as a ZIP
-- [ ] Read-only preview screen
+이 기록이 없으면 평가도 검색도 시작할 수 없습니다. 1편에서는 조사한 댓글 원본과 버린 소재가 남지 않았습니다.
 
-**Needs:** HTML/CSS layout, Playwright, web fonts
+- [ ] 조사 원본(댓글, 글)과 분류 결과를 저장한다
+- [ ] 대본 문장과 소재마다 채택인지 버림인지, 이유 한 줄을 남긴다
+- [ ] 생성 프롬프트와 그 결과를 짝지어 남긴다
+- [ ] 단계별 걸린 시간과 소재 채택률을 남긴다
+- [ ] 콘텐츠마다 프롬프트 버전, 모델, 참고한 자료, 내가 고친 내용을 남긴다
 
-## S2 · Model call layer
+### 모델 호출 계층
 
-- [ ] One place for all model calls (OpenAI-compatible format)
-- [ ] SSE streaming to the frontend
-- [ ] Cancel the model call when the client disconnects
-- [ ] Log tokens, latency, and cost per call; aggregate per content and per stage
-- [ ] Budget caps: per content, and 10,000 KRW per day
-- [ ] Retry with backoff on rate limits
+- [ ] 모든 모델 호출을 한 곳으로 모은다. 지금은 Claude CLI, 나중에 API로 바꿔 끼울 수 있게
+- [ ] 시간 초과를 두고, 호출 한도와 일시적 오류에는 간격을 늘려 가며 다시 시도한다
+- [ ] 호출마다 토큰, 지연, 비용을 기록하고 콘텐츠별, 단계별로 합친다
+- [ ] 하루 상한 1만 원 (외부 API를 쓰는 호출). 구독 호출은 Claude Code와 사용 한도를 나눠 쓴다
+- [ ] 프롬프트는 바뀌지 않는 공통 지침을 앞에, 바뀌는 입력을 뒤에 둔다 (프롬프트 캐싱)
+- 배우는 것: async/await, 토큰 가격(입력, 출력, 캐시), 시간 초과와 재시도
+- 이야기: 시간 초과와 재시도를 넣기 전후의 호출 실패율
 
-**Needs:** Python async/await, OpenAI-compatible API, SSE, asyncio cancellation, token pricing (input, output, cache), retries and backoff
+### 평가와 회귀
 
-## S3 · One-shot generation
+검수는 영상 하나가 괜찮은지 보는 것이고, 평가는 프롬프트나 모델을 바꾼 뒤 전체적으로 나아졌는지 보는 것입니다.
 
-- [ ] Generate a slide document in one model call from topic, product, persona, and character info
-- [ ] Structured output with Pydantic validation; regenerate on failure (capped retries)
-- [ ] Render the result to images with the S1 renderer
-- [ ] Management screen for products, personas, and characters
-- [ ] Prompt order: fixed shared instructions first, changing inputs last
+- [ ] 내가 판정한 사례를 고정된 문제 묶음으로 만든다
+- [ ] 다섯 건 중 한 건은 AI 판정을 가린 채 판정해 시험용으로 따로 둔다. 시험용은 프롬프트를 고치는 데 쓰지 않는다
+- [ ] 프롬프트나 모델을 바꿀 때마다 묶음을 다시 돌려 리포트를 내는 명령. 전후 숫자는 PR 본문에 남긴다
+- [ ] 쉬운 일을 싼 모델로 돌렸을 때 품질이 어디까지 유지되는지 본다
+- 배우는 것: 평가 묶음, LLM judge, 일치율, 학습용과 시험용 분리
+- 이야기: 일치율이 가장 낮은 항목 하나를 골라 고친 전후
 
-**Needs:** structured output (JSON Schema), Pydantic validation, prompt structure and context order
+### 대시보드
 
-## S4 · Evaluation v1
+콘텐츠는 눈으로 확인하는 것이라 터미널로는 불편합니다.
 
-- [ ] Rubric: hook, readability, brand tone, product fact accuracy, layout
-- [ ] Screen (or CLI) to score 30–50 outputs by hand
-- [ ] LLM judge, and its agreement rate with my scores
-- [ ] Regression check: a command that reruns the eval set and writes a report
+- [ ] 작업마다 지금 어느 단계인지 보여 준다. 파이프라인이 단계를 끝낼 때 DB에 적고, 화면이 읽는다
+- [ ] 결과 미리보기와 승인, 수정, 반려. 이유 항목과 고친 내용을 기록으로 보낸다
+- [ ] (나중) 편집기와 대화로 고치는 AI 편집 도우미. 여기서 고친 것도 고친 비율에 들어간다
+- 배우는 것: Next.js, 진행 상황 전달, Remotion Player
 
-**Needs:** rubric evaluation, LLM-as-judge, agreement metrics, pandas
+### 자동 실행과 예산 (나중)
 
-## S5 · Multi-stage pipeline (LangGraph)
+- [ ] 예약 실행: 주제 고르기부터 승인 요청까지
+- [ ] 작업 대기열과 동시 실행 상한. 콘텐츠별 상한과 하루 상한을 대기열에 건다
+- [ ] 시험용 묶음에서 일치율이 내가 정한 기준을 넘는 항목만 검토 없이 내보낸다
+- 이야기: 검토 없이 나간 비율과 그중 문제가 된 비율
 
-- [ ] LangGraph graph: analysis → draft → hook → polish → visual check
-- [ ] State passed between stages: decisions, current result, reasons for edits, open issues
-- [ ] Go back and fix when a check fails (capped retries)
-- [ ] Pause and resume from PostgreSQL checkpoints
-- [ ] Run a single stage on its own
-- [ ] Produce multiple contents in parallel
-- [ ] Stream progress to the screen (production canvas)
-- [ ] Note what LangGraph provided and what I built myself
+## 1. 수집
 
-**Needs:** LangGraph (StateGraph, nodes, conditional edges, checkpointer, event streaming), state design
+- [ ] 참고 계정의 영상, 댓글, 성과를 모은다. 조회수는 시간이 지나며 바뀌므로 같은 영상을 주기적으로 다시 읽는다
+- [ ] 내 게시물의 주소를 등록하고 성과(조회, 좋아요, 댓글, 저장, 공유)를 정해진 간격으로 모은다
+- [ ] 커뮤니티 글과 운동 영상 댓글을 모은다 (유저 언어)
+- [ ] 공개된 운동 지식 자료를 넣는다. 교재나 유료 자료는 넣지 않는다
+- [ ] 원본을 그대로 저장하고 같은 것을 두 번 넣지 않는다
+- 확인할 것: 수집 비용, 플랫폼 약관
+- 배우는 것: 스케줄러, 작업 대기열, 데이터 모델링, 외부 수집 API
+- 이야기: 수집 실패율과 한 건당 비용
 
-## S6 · Tool calling and visual check
+## 2. 분석
 
-- [ ] Expose agent tools as an MCP server: read document, edit document, render preview, check completion, change direction, use generated image
-- [ ] Hand-written tool-calling loop inside nodes (no prebuilt agents)
-- [ ] Visual check by feeding preview images back to the model (multimodal)
-- [ ] Guardrails: tool call cap, product fact check, limits on what can be edited
+LLM에게 "왜 잘됐나"를 묻지 않습니다. 영상마다 닫힌 질문에 답하게 해서 태그를 붙이고, 비교는 코드가 합니다. 무엇을 볼지 정하는 것은 사람입니다.
 
-**Needs:** tool calling, MCP server and client, multimodal input, agent loop design and guardrails
+- [ ] 영상마다 태그를 붙인다: 부위, 주제, 형식, 훅 종류
+- [ ] 참고 영상을 내 장면표 형식(문장, 형태, 샷, 카메라, 편집)으로 채운다. 1편에서는 12개만 손으로 분석했다
+- [ ] 영상에서 컷 길이, 말 속도, 첫 장면을 잰다
+- [ ] 댓글을 본인 이야기와 남의 자세 지적으로 가르고, 막힘별로 묶는다
+- [ ] 성과표: 조회수를 계정 평균 대비로 바꾸고 같은 형식끼리 비교한다
+- [ ] 태그와 성과의 관련을 본다. 남의 영상끼리의 비교는 원인이 아니라 관련이라는 점을 결과에 적는다
+- 배우는 것: 구조화 출력, 이미지 입력, 대량 호출의 비용 관리, 임베딩, 통계
+- 이야기: 모델이 붙인 태그와 내가 붙인 태그의 일치율
 
-## S7 · Research and references
+## 3. 기획
 
-- [ ] Collect posts from reference accounts (images, captions); store my own past posts
-- [ ] Analyze reference structure with a vision model (hook, role of each slide, format)
-- [ ] Topic selection based on references and performance
-- [ ] Source structure check: keep slide count, order, and roles; change topic and content
-- [ ] Dedup: never use the same content twice
+### 주제 고르기
 
-**Needs:** external scraping API (Apify, etc.), image storage and processing, vision model prompts, data modeling
+세는 일이라 검색이 아니라 집계로 합니다.
 
-## S8 · Publishing and performance tracking
+- [ ] 막힘이 얼마나 퍼져 있는지와 비슷한 주제의 성과를 집계해 후보를 낸다. 근거(출처 수, 대표 인용, 링크)를 같이 적는다
+- [ ] 후보가 많으면 둘씩 비교시켜 셋으로 줄인다
+- [ ] 무엇을 만들지는 사람이 고른다
+- [ ] 이미 다룬 주제는 다시 쓰지 않는다
+- 이야기: 내가 고른 것이 모델이 추린 상위 셋 안에 있었던 비율
 
-- [ ] Register post URLs; keep the publish time and the images as posted
-- [ ] Collect performance at set intervals (views, likes, comments, saves, shares)
-- [ ] Refresh recent performance before each run and feed it into topic selection
-- [ ] Analyze how eval scores relate to actual performance
+### 재료 꺼내기 (RAG)
 
-**Needs:** scheduler (APScheduler, etc.), pandas, correlation vs. causation
+RAG는 남의 자료에만 씁니다. 내 콘텐츠가 쌓여야 하는 쓰임(반려한 문장, 합격한 프롬프트, 과거 배치)은 넣지 않습니다. 양이 적을 때는 통째로 넣는 편이 낫습니다.
 
-## S9 · Editor and AI editing assistant (frontend)
+- [ ] 유저 언어: 이번 막힘과 뜻이 가까운 실제 문장을 운동을 가리지 않고 꺼낸다
+- [ ] 운동 지식: 초보의 말("허리에만 느껴져요")로 전문 지식 문단을 찾는다. 이 막힘이 Day 10에 풀린다고 써도 사실인지 가린다
+- [ ] 참고 영상: 비슷한 영상과 그 성과를 꺼낸다 (영상을 수천 개 모은 뒤)
+- [ ] 검색 평가: "이 질문에는 이 문단이 나와야 한다"는 묶음을 만들고 recall@k를 잰다. 댓글 분류 결과가 정답이 된다
+- [ ] 비교: 전부 넣기, 조건으로 거르기, 뜻으로 찾기의 비용과 품질
+- 조건: 운동 하나의 댓글 수백 개는 거르기로 충분하다. 운동이 여러 개 쌓여 가로질러 찾을 일이 생길 때 임베딩을 붙인다
+- 배우는 것: 임베딩, 덩어리 나누기, pgvector, 뜻과 키워드 혼합 검색, 순위 재조정, recall@k
+- 이야기: 검색 없이 한 방식 대비 recall@k와 비용. 검색이 지는 결과도 남긴다
 
-- [ ] Slide editor: text, images, shapes, backgrounds, multiple slides, shared elements, save, undo, export
-- [ ] AI editing assistant: edit by chat using the S6 tools, with streamed responses
+### 기획 에이전트
 
-**Needs:** React canvas editor (Konva or DOM-based), state management and undo design, streaming chat UI
+- [ ] 모델이 검색과 성과표 조회 도구를 골라 쓰며 주제, 막힘, 근거, 예측을 제안한다
+- [ ] 인용한 수치가 실제로 표에 있는지 코드로 확인한다
+- [ ] 게시 전에 "계정 평균의 몇 배"를 적어 둔다
+- 배우는 것: 에이전트, tool calling, 호출 상한
+- 이야기: 예측과 실제의 차이. 계속 빗나가면 아직 맡기면 안 된다는 근거로 쓴다
 
-## S10 · Automation and load/budget control
+## 4. 제작
 
-- [ ] Telegram bot: `/create` to start, `/posts` for past posts, completion notices
-- [ ] Scheduled generation: topic selection → production → delivery via Telegram
-- [ ] Job queue with two priority levels (live editing before batch production)
-- [ ] Concurrency cap
-- [ ] Per-content cap and 10,000 KRW daily cap wired into the queue
+이번에 만드는 범위는 "지금 만드는 것"에 있습니다. 아래는 그 뒤까지 포함한 전체 목록입니다.
 
-**Needs:** Telegram Bot API, job queue (PostgreSQL-based, etc.), scheduling and concurrency limits
+### 대본과 장면표
 
-## S11 · Self-serving
+- [ ] 대본과 장면표를 정해진 형식으로 받고 Pydantic으로 검증한다. 틀리면 어느 항목인지 돌려주고 다시 만든다 (횟수 상한)
+- [ ] 스킬의 규칙 중 셀 수 있는 것(장면 11개, 영상은 넷뿐, 한 문장 15단어 이하)을 코드 검사로 옮긴다
+- [ ] 사실을 주장하는 문장(요령, 근육이 하는 일, 결과)만 운동 지식에서 근거 문단을 찾아 확인한다 (RAG). 커뮤니티 글은 표현의 재료이지 사실의 근거가 아니다
+- [ ] 훅과 비유는 후보를 여러 개 낸다
+- 배우는 것: 구조화 출력, 검증과 재생성, 회귀 평가
+- 이야기: 자료 없이 뽑은 대본과 붙여 뽑은 대본의 사실 오류 수. 규칙을 고친 전후의 위반 수
 
-- [ ] Run an open model with vLLM on a RunPod GPU (check Korean quality and commercial license)
-- [ ] Plug it into the model call layer (only the URL changes)
-- [ ] Calculate GPU memory by hand (weights + KV cache)
-- [ ] Batch production mode: queue jobs and generate them together while the GPU is on
-- [ ] Compare API vs. open model quality and cost per stage; first cost × quality chart
+### 소재 생성
 
-**Needs:** RunPod, vLLM options, Hugging Face models and licenses, GPU memory math, batching and throughput, vllm bench
+- [ ] 장면표에서 생성 프롬프트를 만든다
+- [ ] Muse API로 요청하고, 기다리고, 실패하면 다시 시도한다. 같은 요청이 두 번 나가지 않게 한다
+- [ ] 장면 단위로 저장해 실패한 장면만 다시 만든다
+- [ ] 생성 횟수와 비용에 상한을 둔다
+- 배우는 것: 오래 걸리는 비동기 작업, 멱등성, 재시도, 비용 상한
+- 이야기: 전체를 다시 만들 때와 실패한 장면만 다시 만들 때의 비용과 시간
 
-## S12 · Serving optimization
+### 소재 검수
 
-- [ ] Baseline: vLLM defaults and the documented recommended tuning
-- [ ] Prompt order that raises the prefix cache hit rate
-- [ ] Per-stage routing between API and open model, based on eval results
-- [ ] Quantized models, only when they pass evaluation
-- [ ] Priority on the GPU when live and batch requests share it
-- [ ] One PR per change, with before/after numbers in CHANGELOG
+- [ ] 가장 자주 버린 이유부터 코드 검사로 만든다. 후보: 영상이 대사보다 짧음, 배경색이 남음, 색칠 범위
+- [ ] 코드로 못 재는 것은 장면표를 정답으로 두고 모델에게 닫힌 질문을 한다 (몸이 향한 쪽, 원판 수, 바지 길이). 비교는 코드가 한다
+- [ ] 실패하면 어느 장면의 어느 항목인지 돌려주고 그 소재만 다시 만든다
+- [ ] 다시 만드는 횟수와 비용의 상한. 넘으면 이유와 함께 사람에게 보낸다
+- [ ] 일부러 결함을 넣은 시험 묶음을 전부 잡아내는지 확인한다
+- 배우는 것: 이미지를 보는 judge, 이미지 처리(투명도, 영역, 색), 되먹임과 상한 설계
+- 이야기: 검수 전후의 고친 비율과 자동 통과율 (다시 만드는 비용 포함)
 
-**Needs:** prefix caching (vLLM automatic prefix caching, API prompt caching), routing, quantization (AWQ, FP8), priority scheduling
+### 편집
 
-## S13 · Serving operations
+- [ ] 편집 도구(빌드, 점검 시트, 배경 제거, 음성 정렬)를 MCP로 노출한다
+- [ ] 고치고, 프레임을 보고, 다시 고치는 반복. 지금은 Claude CLI가 돌리고, API로 바꿀 때 직접 짠다
+- [ ] 코드로 잴 수 없는 것(전체 인상)만 미리보기를 모델에게 보여 확인한다
+- [ ] 호출 상한과 고칠 수 있는 범위의 제한
+- [ ] 좌표와 배경을 재는 모델을 쓸지 정한다. 3D 캐릭터에서 되는지 먼저 확인한다
+- 배우는 것: tool calling 반복, MCP 서버와 클라이언트, 이미지 입력, 가드레일
+- 이야기: 편당 내가 고쳐 달라고 한 횟수. 가드레일이 실제로 막은 사례 하나 이상
 
-- [ ] Turn the RunPod GPU on when the queue has jobs and off when done (via API)
-- [ ] Measure cold start: time to start the server and load the model
-- [ ] Resume from checkpoints when the GPU is reclaimed
-- [ ] Tracing: link the stages, tools, and model calls of one content
-- [ ] (Optional) Collect vLLM metrics
+### 음성
 
-**Needs:** RunPod API, cold start, fault tolerance, OpenTelemetry or Langfuse
+- [ ] TTS API로 내레이션을 만든다. 모든 편이 같은 목소리여야 한다
+- [ ] 단어 시작 시각을 찾는다. 지금 방식, Gemini 받아쓰기, Python 정렬 도구를 같은 음성에 돌려 비교한다 (데드리프트 편의 정답 106개)
+- [ ] 컷, 자막, 표시는 음성 길이에서 계산한다
+- 이야기: 손으로 고친 단어 수 (1편은 106개 중 25개)
 
-## S14 · Reference search (RAG, conditional)
+### 전체 흐름
 
-Start only when references no longer fit in the prompt, or when having the LLM review every candidate gets too expensive. Decide from the S2 cost logs.
+- [ ] LangGraph 그래프로 단계를 잇는다
+- [ ] 단계 사이에 넘기는 상태: 결정한 것, 현재 결과, 고친 이유, 남은 문제
+- [ ] 사람 승인에서 멈추고, 며칠 뒤에도 PostgreSQL 체크포인트에서 이어 간다
+- [ ] 검사에 실패하면 돌아가서 고친다 (횟수 상한)
+- [ ] 한 단계만 따로 실행한다
+- [ ] 콘텐츠 하나의 단계, 도구, 모델 호출을 하나의 추적으로 묶는다
+- [ ] LangGraph가 준 것과 직접 만든 것을 적어 둔다
+- 배우는 것: 상태 그래프, 조건 분기, 체크포인트, 상태 설계, 취소와 동시 실행 제한, 추적
+- 이야기: 한 번에 만드는 방식과 여러 단계 방식의 고친 비율, 점수, 편당 비용
 
-- [ ] Indexing: embed captions, on-slide text, analysis summaries, and format info (decide per post vs. per slide)
-- [ ] Hybrid search: semantic + keyword, with account and format filters
-- [ ] Reranking by relevance and performance
-- [ ] Search eval: mark good references for 30–50 topics, measure recall@k, compare cost and quality with the current approach
-- [ ] Find similar posts so the same content isn't copied twice
-- [ ] Self-serve the embedding model and reranker (batch embedding)
+## 5. 렌더
 
-**Needs:** embeddings and chunking, pgvector, PostgreSQL full-text search, rerankers, recall@k
+- [ ] Python이 Node 렌더러를 명령으로 실행하고 결과를 받는다
+- [ ] 시간 초과와 중단을 오류로 돌려받는다
+- [ ] 같은 편집본은 항상 같은 결과가 나온다
+- [ ] 이 Mac에만 있는 것(macOS 글꼴, Movavi 폴더의 음성 모델, 바탕화면의 소재 폴더)을 정리한다
+- [ ] 포맷을 늘릴 때 슬라이드를 장별 PNG와 ZIP으로 낸다
+- 배우는 것: Remotion, 다른 언어의 프로그램을 실행하고 실패를 다루는 법
+- 이야기: 렌더 시간과 가장 느린 원인을 고친 전후
 
-## S15 · Video (later)
+## 6. 업로드
 
-- [ ] Video editor: concatenation, multiple clips, text, images, shapes, music, timeline
-- [ ] AI edits the timeline
-- [ ] MP4 export
+- [ ] 게시 주소를 등록하고 게시 시각과 올린 그대로의 파일을 보관한다
+- [ ] 게시 전 예측과 실제 성과를 비교한다
+- [ ] 확인된 것은 스킬의 규칙으로 올리고, 틀린 가설은 지운다
+- [ ] 플랫폼 업로드 API와 심사 조건을 확인한 뒤 연결한다. 그 전에는 손으로 올린다
+- [ ] (후보) 슬라이드와 글, 계정 여러 개. 주제가 다른 계정은 괜찮지만 같은 내용을 여러 계정에 뿌리면 정지될 수 있다. 플랫폼의 자동 게시 규정을 먼저 확인한다
+- 이야기: 판정 점수와 실제 성과가 어긋난 항목
 
-**Needs:** Remotion, ffmpeg
+## 확인하지 않은 것
+
+- 수집 비용과 플랫폼 약관
+- 음성 정렬 세 방식 중 무엇이 가장 정확한지
+- 좌표와 배경을 재는 모델이 3D 캐릭터에서 되는지
+- Muse API 결과가 웹에서 뽑은 것과 같은 품질인지 (영상이 720p라고 알려짐)
+- 영상을 주 14편 만들 때의 비용. 2차 출처 가격으로는 한 달 20만~50만 원으로 추정
+- 글 포맷을 올릴 플랫폼과 그 규정
+- 2026-12-27에 올린 첫 영상의 성과
