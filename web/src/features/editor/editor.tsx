@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { videoTitle } from "@/features/runs/labels";
 import { useRun } from "@/features/runs/queries";
-import { useVideo } from "@/features/video/queries";
+import { useVideoToEdit } from "@/features/video/queries";
 
 import { AddLayerBar } from "./add-layer-bar";
 import { AssistantPanel } from "./assistant-panel";
@@ -23,15 +23,14 @@ import { useShortcuts } from "./use-shortcuts";
 
 export function Editor() {
   const { id } = useParams<{ id: string }>();
-  // Editing must start from what the server has now, not from what an earlier visit left in the cache.
-  const { data: video, error, isFetchedAfterMount } = useVideo(id);
-  if (error)
+  const { data: video, error } = useVideoToEdit(id);
+  if (!video && error)
     return (
       <p role="alert" className="text-destructive p-6 text-sm">
         {error.message}
       </p>
     );
-  if (!video || !isFetchedAfterMount)
+  if (!video)
     return <p className="text-muted-foreground p-6 text-sm">불러오는 중…</p>;
   return (
     <EditorProvider video={video}>

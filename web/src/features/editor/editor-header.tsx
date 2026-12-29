@@ -1,3 +1,4 @@
+import { useMutation } from "@tanstack/react-query";
 import { ArrowLeft, Redo2, Undo2 } from "lucide-react";
 import Link from "next/link";
 
@@ -58,9 +59,15 @@ export function EditorHeader({ title }: { title: string }) {
 }
 
 function RenderButtons() {
-  const { session, saved, document } = useEditor();
+  const { session, saved, document, replacing } = useEditor();
   const { data: renders } = useRenders(saved.id);
   const createRender = useCreateRender(saved.id);
+  const saveAndRender = useMutation({
+    // The server renders what it has, so everything must be saved first.
+    mutationFn: async () => {
+      if (await session.flush()) await createRender.mutateAsync();
+    },
+  });
   const latest = renders?.[0];
   const upToDate =
     latest?.status === "succeeded" &&
@@ -69,10 +76,7 @@ function RenderButtons() {
 
   if (upToDate)
     return (
-      <Button
-        nativeButton={false}
-        render={<a href={renderFileUrl(latest)} download />}
-      >
+      <Button nativeButton={false} render={<a href={renderFileUrl(latest)} />}>
         mp4 내려받기
       </Button>
     );
@@ -83,14 +87,18 @@ function RenderButtons() {
       </Button>
     );
   return (
-    <Button
-      disabled={createRender.isPending}
-      // The server renders what it has, so everything must be saved first.
-      onClick={async () => {
-        if (await session.flush()) createRender.mutate();
-      }}
-    >
-      mp4 만들기
-    </Button>
+    <>
+      {saveAndRender.error && (
+        <p role="alert" className="text-destructive text-xs">
+          {saveAndRender.error.message}
+        </p>
+      )}
+      <Button
+        disabled={replacing || saveAndRender.isPending}
+        onClick={() => saveAndRender.mutate()}
+      >
+        mp4 만들기
+      </Button>
+    </>
   );
 }

@@ -10,7 +10,7 @@ import { videoTitle } from "./labels";
 import { PipelineGraph } from "./pipeline-graph";
 import { PlanReview } from "./plan-review";
 import { PlanTable } from "./plan-table";
-import { useRun, type RunDetail } from "./queries";
+import { isWorking, useRun, type RunDetail } from "./queries";
 import { RunControls } from "./run-controls";
 import { RunStatusBadge } from "./run-status-badge";
 import { StepPanel } from "./step-panel";
@@ -42,7 +42,12 @@ export function RunView() {
             chosen={run.chosen}
           />
         )}
-        {run.video_id && <VideoResult videoId={run.video_id} />}
+        {run.video_id && (
+          <VideoResult
+            videoId={run.video_id}
+            runIsWorking={isWorking(run.status)}
+          />
+        )}
         {run.plan && (
           <PlanSection plan={run.plan} violations={run.violations} />
         )}

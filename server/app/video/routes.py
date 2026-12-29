@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.db import SessionDep
-from app.tables import RenderRow, RenderStatus
+from app.tables import ContentRow, RenderRow, RenderStatus, RunRow, VideoRow
 from app.video import renders, store
 from app.video.document import VideoDocument
 from app.video.store import Video
@@ -79,10 +79,13 @@ VideoDep = Annotated[Video, Depends(load_video)]
 
 @router.post("/videos/{id}/renders", status_code=202)
 async def create_render(video: VideoDep, session: SessionDep) -> RenderView:
-    render = renders.request(session, video)
-    renders.enqueue(session, render)
-    await session.commit()
-    await session.refresh(render)
+    """Make an mp4, or return the one that is already being made of the same version."""
+    render = await renders.find_unfinished(session, video)
+    if render is None:
+        render = renders.request(session, video)
+        renders.enqueue(session, render)
+        await session.commit()
+        await session.refresh(render)
     return RenderView.model_validate(render, from_attributes=True)
 
 
@@ -103,8 +106,16 @@ async def read_render_file(id: uuid.UUID, session: SessionDep) -> FileResponse:
     path = renders.output_path(id)
     if render is None or render.status != "succeeded" or not path.exists():
         raise HTTPException(status_code=404, detail="완성된 영상이 없습니다")
-    # FileResponse answers Range requests, which a <video> needs to jump to another time.
-    return FileResponse(path, media_type="video/mp4")
+    exercise = await session.scalar(
+        select(ContentRow.exercise)
+        .join(RunRow, RunRow.content_id == ContentRow.id)
+        .join(VideoRow, VideoRow.run_id == RunRow.id)
+        .where(VideoRow.id == render.video_id)
+    )
+    # With a file name the answer is a download, so a link to it doesn't leave the page. A <video>
+    # plays it all the same, and FileResponse answers the Range requests it needs to jump in time.
+    name = f"10 {exercise} days v{render.version}.mp4"
+    return FileResponse(path, media_type="video/mp4", filename=name)
 
 
 async def change(session: SessionDep, operation) -> VideoView:

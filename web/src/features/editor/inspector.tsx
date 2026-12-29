@@ -255,6 +255,10 @@ function ImageSettings({ layer }: { layer: LayerOf<"image"> }) {
 
 function MediaSettings({ layer }: { layer: LayerOf<"video" | "audio"> }) {
   const { document, updateLayer } = useEditor();
+  // A layer that loops can be longer than its file, so it may start at any frame of it.
+  const lastStart = layer.loop
+    ? layer.source_frames - 1
+    : layer.source_frames - layer.duration;
   return (
     <Group title={layer.kind === "video" ? "영상 파일" : "소리 파일"}>
       <Pair>
@@ -271,7 +275,7 @@ function MediaSettings({ layer }: { layer: LayerOf<"video" | "audio"> }) {
           label="파일에서 시작 (초)"
           value={layer.trim_start / document.fps}
           min={0}
-          max={(layer.source_frames - layer.duration) / document.fps}
+          max={lastStart / document.fps}
           step={0.1}
           onChange={(seconds) =>
             updateLayer({

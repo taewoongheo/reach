@@ -35,6 +35,26 @@ async def test_an_upload_is_measured_and_served(client, session, tmp_path):
     assert (served.status_code, served.content) == (206, clip[:4])
 
 
+async def test_a_file_that_is_shown_turned_is_measured_as_shown(client, session, tmp_path):
+    make_media(tmp_path / "a.mp4", "testsrc=size=64x48:rate=30:duration=1")
+    turn = [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-display_rotation",
+        "90",
+        "-i",
+        "a.mp4",
+        "-c",
+        "copy",
+        "b.mp4",
+    ]
+    subprocess.run(turn, check=True, cwd=tmp_path)
+    clip = (tmp_path / "b.mp4").read_bytes()
+    asset = (await upload(client, "clip.mp4", clip, "video/mp4")).json()
+    assert (asset["width"], asset["height"]) == (48, 64)
+
+
 @pytest.mark.parametrize(
     ("name", "content", "content_type"),
     [

@@ -5,14 +5,15 @@ import uuid
 from contextlib import suppress
 from pathlib import Path
 
-from sqlalchemy import func, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.cancellation import finish_despite_cancel
 from app.config import settings
 from app.db import SessionLocal
 from app.jobs import queue
 from app.jobs.worker import JobHandler, Payload
-from app.tables import RenderRow, RenderStatus
+from app.tables import RenderRow, RenderStatus, VideoRow
 from app.video.document import VideoDocument
 from app.video.renderer import render_mp4
 from app.video.store import Video
@@ -39,22 +40,40 @@ def request(session: AsyncSession, video: Video) -> RenderRow:
     return render
 
 
+async def find_unfinished(session: AsyncSession, video: Video) -> RenderRow | None:
+    """The newest render of a video, if it is of this version and not done yet.
+
+    This locks the video until the commit, so the second of two clicks sees the render of the first.
+    """
+    await session.execute(select(VideoRow.id).where(VideoRow.id == video.id).with_for_update())
+    newest = await session.scalar(
+        select(RenderRow)
+        .where(RenderRow.video_id == video.id)
+        .order_by(RenderRow.created_at.desc())
+        .limit(1)
+    )
+    if newest and newest.version == video.version and newest.status in ("queued", "running"):
+        return newest
+    return None
+
+
 def enqueue(session: AsyncSession, render: RenderRow) -> None:
     queue.enqueue(session, JOB_KIND, {"render_id": str(render.id)})
 
 
-async def perform(render_id: uuid.UUID) -> None:
-    async with one_at_a_time:
-        await mark(render_id, "running")
-        try:
+async def perform(render_id: uuid.UUID, *, if_stopped: RenderStatus = "cancelled") -> None:
+    try:
+        async with one_at_a_time:
+            await mark(render_id, "running")
             await _render(render_id)
-        except asyncio.CancelledError:
-            await mark(render_id, "cancelled")
-            raise
-        except Exception as error:
-            await mark(render_id, "failed", str(error))
-            raise
-        await mark(render_id, "succeeded")
+    except asyncio.CancelledError:
+        # Also reached while waiting for the render before this one.
+        await finish_despite_cancel(mark(render_id, if_stopped))
+        raise
+    except Exception as error:
+        await mark(render_id, "failed", str(error))
+        raise
+    await mark(render_id, "succeeded")
 
 
 async def _render(render_id: uuid.UUID) -> None:
@@ -99,11 +118,8 @@ class Progress:
 
 
 async def mark(render_id: uuid.UUID, status: RenderStatus, error: str | None = None) -> None:
-    values = {
-        "status": status,
-        "error": error,
-        "finished_at": None if status == "running" else func.now(),
-    }
+    unfinished = status in ("queued", "running")
+    values = {"status": status, "error": error, "finished_at": None if unfinished else func.now()}
     if status == "succeeded":
         values["progress"] = 1.0
     async with SessionLocal() as session:
@@ -112,7 +128,8 @@ async def mark(render_id: uuid.UUID, status: RenderStatus, error: str | None = N
 
 
 async def _run(payload: Payload) -> None:
-    await perform(uuid.UUID(payload["render_id"]))
+    # Nobody can cancel this job. It stops only when the worker shuts down, and then runs again.
+    await perform(uuid.UUID(payload["render_id"]), if_stopped="queued")
 
 
 async def _on_failed(payload: Payload, reason: str) -> None:

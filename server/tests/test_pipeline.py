@@ -97,6 +97,8 @@ async def test_an_approved_plan_becomes_a_video_file(api):
     assert (render["status"], render["version"], render["progress"]) == ("succeeded", 1, 1)
     file = await api.get(f"/renders/{render['id']}/file", headers={"range": "bytes=1-2"})
     assert (file.status_code, file.content) == (206, b"p4")
+    # Without this a link to the file would leave the page and play it instead.
+    assert file.headers["content-disposition"].startswith("attachment")
 
 
 async def test_rendering_again_after_a_failure_keeps_the_same_video(api, monkeypatch):

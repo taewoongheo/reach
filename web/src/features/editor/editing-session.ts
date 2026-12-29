@@ -47,6 +47,11 @@ export class EditingSession {
   }
 
   edit(change: (document: VideoDocument) => VideoDocument) {
+    if (this.#state.replacing) {
+      // An upload can end while the assistant works. What it adds belongs on the new document.
+      void this.#lastCall.then(() => this.edit(change));
+      return;
+    }
     this.#set({ document: change(this.#state.document) });
     clearTimeout(this.#timer);
     // Saving again can't resolve a conflict. The user has to choose first.

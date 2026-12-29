@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { ComponentProps, FormEvent } from "react";
+import { useState, type ComponentProps, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -147,10 +147,12 @@ function Publishing({
   onSaved: () => void;
 }) {
   const changeContent = useChangeContent();
+  // `content` can change while the form is open. What the person changed is relative to this.
+  const [opened] = useState(content);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const changes = readChanges(content, new FormData(event.currentTarget));
+    const changes = readChanges(opened, new FormData(event.currentTarget));
     changeContent.mutate({ id: content.id, changes }, { onSuccess: onSaved });
   }
 
@@ -162,20 +164,20 @@ function Publishing({
           label="올릴 예정"
           name="scheduled_on"
           type="date"
-          defaultValue={content.scheduled_on ?? ""}
+          defaultValue={opened.scheduled_on ?? ""}
         />
         <Field
           label="올린 날"
           name="published_on"
           type="date"
-          defaultValue={content.published_on ?? ""}
+          defaultValue={opened.published_on ?? ""}
         />
         <Field
           label="주소"
           name="published_url"
           type="url"
           placeholder="https://"
-          defaultValue={content.published_url ?? ""}
+          defaultValue={opened.published_url ?? ""}
         />
         {content.published_url && (
           <a
@@ -198,7 +200,7 @@ function Publishing({
               name={name}
               type="number"
               min={0}
-              defaultValue={content[name] ?? ""}
+              defaultValue={opened[name] ?? ""}
             />
           ))}
         </div>

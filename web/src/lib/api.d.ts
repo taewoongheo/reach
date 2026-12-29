@@ -192,7 +192,10 @@ export interface paths {
         /** List Renders */
         get: operations["list_renders_videos__id__renders_get"];
         put?: never;
-        /** Create Render */
+        /**
+         * Create Render
+         * @description Make an mp4, or return the one that is already being made of the same version.
+         */
         post: operations["create_render_videos__id__renders_post"];
         delete?: never;
         options?: never;

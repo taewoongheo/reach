@@ -15,9 +15,16 @@ import {
 } from "./queries";
 
 /** The newest finished mp4 of a video, and whether it is still up to date. */
-export function VideoResult({ videoId }: { videoId: string }) {
+export function VideoResult({
+  videoId,
+  runIsWorking,
+}: {
+  videoId: string;
+  /** Then the run is about to make an mp4 itself. */
+  runIsWorking: boolean;
+}) {
   const { data: video } = useVideo(videoId);
-  const { data: renders } = useRenders(videoId);
+  const { data: renders } = useRenders(videoId, runIsWorking);
   const createRender = useCreateRender(videoId);
   if (!video || !renders) return null;
 
@@ -60,7 +67,9 @@ export function VideoResult({ videoId }: { videoId: string }) {
           <Button
             variant="outline"
             size="sm"
-            disabled={isRendering(latest) || createRender.isPending}
+            disabled={
+              runIsWorking || isRendering(latest) || createRender.isPending
+            }
             onClick={() => createRender.mutate()}
           >
             다시 만들기
@@ -70,7 +79,7 @@ export function VideoResult({ videoId }: { videoId: string }) {
               variant="outline"
               size="sm"
               nativeButton={false}
-              render={<a href={renderFileUrl(finished)} download />}
+              render={<a href={renderFileUrl(finished)} />}
             >
               내려받기
             </Button>
@@ -112,6 +121,8 @@ function RenderState({ render }: { render: RenderView }) {
         {render.error}
       </p>
     );
+  if (render.status === "cancelled")
+    return <p className="text-muted-foreground">만들다가 멈췄습니다.</p>;
   return (
     <p className="text-muted-foreground">
       편집본 {render.version}판 · {formatDateTime(render.created_at)}
