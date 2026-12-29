@@ -3,6 +3,7 @@ import { ArrowLeft, Redo2, Undo2 } from "lucide-react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { boardUrl } from "@/features/board/selection";
 import {
   isRendering,
   renderFileUrl,
@@ -23,7 +24,7 @@ export function EditorHeader({ title }: { title: string }) {
         size="icon"
         aria-label="제작 화면으로"
         nativeButton={false}
-        render={<Link href={`/runs/${saved.run_id}`} />}
+        render={<Link href={boardUrl(saved.run_id, "render_video")} />}
       >
         <ArrowLeft />
       </Button>
@@ -76,7 +77,10 @@ function RenderButtons() {
 
   if (upToDate)
     return (
-      <Button nativeButton={false} render={<a href={renderFileUrl(latest)} />}>
+      <Button
+        nativeButton={false}
+        render={<a href={renderFileUrl(latest.id)} />}
+      >
         mp4 내려받기
       </Button>
     );

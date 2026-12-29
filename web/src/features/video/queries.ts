@@ -16,7 +16,9 @@ export type Video = Omit<Schemas["VideoView"], "document"> & {
 
 const POLL_MS = 1000;
 
-export function isRendering(render: RenderView | undefined) {
+export function isRendering(
+  render: Pick<RenderView, "status"> | null | undefined,
+) {
   return render?.status === "queued" || render?.status === "running";
 }
 
@@ -68,12 +70,16 @@ export function useCreateRender(videoId: string) {
         api.POST("/videos/{id}/renders", { params: { path: { id: videoId } } }),
       ),
     onSettled: () =>
-      queryClient.invalidateQueries({
-        queryKey: ["videos", videoId, "renders"],
-      }),
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["videos", videoId, "renders"],
+        }),
+        // The canvas shows the newest mp4 of every run.
+        queryClient.invalidateQueries({ queryKey: ["runs"] }),
+      ]),
   });
 }
 
-export function renderFileUrl(render: RenderView) {
-  return `${API_URL}/renders/${render.id}/file`;
+export function renderFileUrl(renderId: string) {
+  return `${API_URL}/renders/${renderId}/file`;
 }

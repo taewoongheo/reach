@@ -6,6 +6,7 @@ import { useDeferredValue, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { boardUrl } from "@/features/board/selection";
 import { formatDateTime, formatDuration, formatNumber } from "@/lib/format";
 
 import { RUN_STATUS_LABELS } from "./labels";
@@ -102,7 +103,7 @@ function HistoryRow({ run }: { run: RunRecord }) {
     <tr className="hover:bg-muted/50 relative *:px-4 *:py-3">
       <td className="font-medium">
         {/* The link covers the whole row. */}
-        <Link href={`/runs/${run.id}`} className="after:absolute after:inset-0">
+        <Link href={boardUrl(run.id)} className="after:absolute after:inset-0">
           {run.exercise}
         </Link>
       </td>

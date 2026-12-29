@@ -1,4 +1,4 @@
-import { Copy, Trash2 } from "lucide-react";
+import { Copy, Link2, Sparkles, Trash2, Unlink2 } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -8,14 +8,16 @@ import type { Layer, LayerOf } from "@/features/video/document";
 
 import { useEditor } from "./editor-context";
 import {
-  addLayer,
-  copyLayer,
   isFull,
   moveInTime,
   removeLayer,
+  setWordByWord,
   trimEnd,
+  unlink,
 } from "./edits";
+import { copiesOf } from "./elements";
 import { ColorField, Field, NumberField, SelectField } from "./fields";
+import { useCopyLayer } from "./use-copy-layer";
 
 const MAX_LENGTH = 7680;
 const FIT_OPTIONS: ["cover" | "contain", string][] = [
@@ -53,7 +55,8 @@ function VideoSettings() {
 }
 
 function LayerSettings({ layer }: { layer: Layer }) {
-  const { document, session, select, updateLayer } = useEditor();
+  const { document, session, updateLayer, chat } = useEditor();
+  const copyLayer = useCopyLayer();
   return (
     <>
       <Group title="요소">
@@ -72,18 +75,25 @@ function LayerSettings({ layer }: { layer: Layer }) {
             />
           )}
         </Field>
-        <div className="flex gap-1">
+        <LinkedCopies layer={layer} />
+        <div className="flex flex-wrap gap-1">
           <Button
             variant="outline"
             size="sm"
+            title="모양이 함께 바뀌는 복제본 (⌘D)"
             disabled={isFull(document)}
-            onClick={() => {
-              const copy = copyLayer(layer);
-              session.edit((document) => addLayer(document, copy));
-              select(copy.id);
-            }}
+            onClick={() => copyLayer(layer, { linked: true })}
           >
-            <Copy /> 복제
+            <Link2 /> 복제
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            title="서로 상관없는 복제본 (⇧⌘D)"
+            disabled={isFull(document)}
+            onClick={() => copyLayer(layer, { linked: false })}
+          >
+            <Copy /> 따로 복제
           </Button>
           <Button
             variant="outline"
@@ -94,12 +104,44 @@ function LayerSettings({ layer }: { layer: Layer }) {
           >
             <Trash2 /> 지우기
           </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            title="요소를 우클릭해도 열립니다"
+            onClick={(event) =>
+              chat.open({ x: event.clientX, y: event.clientY }, layer.id)
+            }
+          >
+            <Sparkles /> AI 편집
+          </Button>
         </div>
       </Group>
       <KindSettings layer={layer} />
       {layer.kind !== "audio" && <BoxSettings layer={layer} />}
       <TimeSettings layer={layer} />
     </>
+  );
+}
+
+/** Says that other layers change with this one, and lets it leave them. */
+function LinkedCopies({ layer }: { layer: Layer }) {
+  const { document, session } = useEditor();
+  const count = copiesOf(document, layer).length;
+  if (count === 0) return null;
+  return (
+    <div className="bg-muted/60 space-y-2 rounded-lg p-3 text-xs">
+      <p>
+        <span className="font-semibold">같은 요소 {count}개</span>도 색, 글꼴,
+        크기가 함께 바뀝니다. 위치, 시간, 글 내용은 따로입니다.
+      </p>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => session.edit((document) => unlink(document, layer.id))}
+      >
+        <Unlink2 /> 이것만 따로 바꾸기
+      </Button>
+    </div>
   );
 }
 
@@ -194,6 +236,15 @@ function TextSettings({ layer }: { layer: LayerOf<"text"> }) {
           min={0}
           max={100}
           onChange={(percent) => set({ background_opacity: percent / 100 })}
+        />
+        <SelectField
+          label="보이는 방식"
+          value={layer.word_starts.length > 0 ? "words" : "all"}
+          options={[
+            ["all", "한 번에"],
+            ["words", "한 단어씩"],
+          ]}
+          onChange={(way) => updateLayer(setWordByWord(layer, way === "words"))}
         />
       </Pair>
     </Group>

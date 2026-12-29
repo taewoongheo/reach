@@ -11,9 +11,10 @@ reach/
 │     ├─ main.py       The API
 │     ├─ worker.py     The process that does the long work
 │     ├─ jobs/         Job queue in PostgreSQL
-│     ├─ contents/     What to publish when, and how it did
+│     ├─ contents/     What to publish when, where it was posted, and how it did
 │     ├─ pipeline/     The steps of a video, their order, and the record of each run
 │     ├─ planning/     Prompts and rules for the script and the scenes
+│     ├─ production/   The voice, the pictures, and the clips, from paid services
 │     ├─ video/        The edited video as data, its history, and rendering
 │     ├─ assistant/    Editing by talking: the tools Claude gets, and the conversation
 │     ├─ assets/       Uploaded pictures, clips, and sounds
@@ -27,7 +28,7 @@ reach/
 └─ todo.md             What is built and what comes next
 ```
 
-The browser talks only to the API. Work that takes longer than a request (planning, rendering) is saved as a job, and the worker picks it up, so restarting the API never interrupts it.
+The browser talks only to the API. Work that takes longer than a request (planning, making pictures, rendering) is saved as a job, and the worker picks it up, so restarting the API never interrupts it.
 
 ## Prerequisites
 
@@ -35,6 +36,17 @@ The browser talks only to the API. Work that takes longer than a request (planni
 - Node.js 22 or later, pnpm (via corepack)
 - Docker
 - [Claude Code](https://code.claude.com), logged in. Language model calls run through the `claude` command.
+
+- ffmpeg
+
+To make real videos and not placeholders, also:
+
+- A key for [Muse](https://dev.meta.ai) (pictures and clips) and one for [Gemini](https://aistudio.google.com/api-keys) (the voice). Copy `.env.example` to `.env` and put them there. One video costs about $1.
+- [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (`brew install whisper-cpp`) and one of its models, to find out when each word is said
+- The character, in `data/character/`: `turnaround.png`, `face.png`, and two examples of lit muscles, `muscles-1.webp` and `muscles-2.webp`
+- The two closing scenes every video shares, in `data/cta/`: `follow.webm` and `start.png`
+
+Whatever is missing is replaced by a placeholder, except the character: with a Muse key, it has to be there.
 
 ## Running locally
 

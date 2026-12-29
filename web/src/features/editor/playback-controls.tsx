@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Pause, Play, Scissors } from "lucide-react";
+import { Pause, Play, Scissors } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -14,20 +14,12 @@ export function PlaybackControls({
   showGuides: boolean;
   onShowGuides: (show: boolean) => void;
 }) {
-  const { document, session, selected, player, seek } = useEditor();
+  const { document, session, selected, player } = useEditor();
   const frame = usePlayerFrame();
   const playing = useIsPlaying();
 
   return (
     <div className="flex h-11 shrink-0 items-center gap-1 border-t px-3">
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="이전 프레임"
-        onClick={() => seek(frame - 1)}
-      >
-        <ChevronLeft />
-      </Button>
       <Button
         variant="outline"
         size="icon-sm"
@@ -35,14 +27,6 @@ export function PlaybackControls({
         onClick={() => player.current?.toggle()}
       >
         {playing ? <Pause /> : <Play />}
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="다음 프레임"
-        onClick={() => seek(frame + 1)}
-      >
-        <ChevronRight />
       </Button>
       <span className="text-muted-foreground ml-2 text-xs tabular-nums">
         {(frame / document.fps).toFixed(2)}초 /{" "}

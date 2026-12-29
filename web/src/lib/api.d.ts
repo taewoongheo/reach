@@ -45,6 +45,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/runs/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Board
+         * @description Every content in production, for the canvas that shows them together. Newest first.
+         */
+        get: operations["read_board_runs_board_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/runs/{id}": {
         parameters: {
             query?: never;
@@ -299,6 +319,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contents/{id}/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Posts
+         * @description Write down where a content was posted. From then on it is no longer in production.
+         */
+        post: operations["add_posts_contents__id__posts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/posts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Post
+         * @description Take back a post that was written down by mistake.
+         */
+        delete: operations["delete_post_posts__id__delete"];
+        options?: never;
+        head?: never;
+        /** Change Post */
+        patch: operations["change_post_posts__id__patch"];
+        trace?: never;
+    };
     "/assets": {
         parameters: {
             query?: never;
@@ -325,6 +386,23 @@ export interface paths {
         };
         /** Read Asset File */
         get: operations["read_asset_file_assets__id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{id}/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Thumbnail */
+        get: operations["read_thumbnail_assets__id__thumbnail_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -442,8 +520,11 @@ export interface components {
              * @default 0
              */
             frame: number;
-            /** Selected Layer Id */
-            selected_layer_id?: string | null;
+            /**
+             * Layer Ids
+             * @default []
+             */
+            layer_ids: string[];
         };
         /** AudioLayer */
         AudioLayer: {
@@ -491,6 +572,8 @@ export interface components {
              * @default 1
              */
             opacity: number;
+            /** Element Id */
+            element_id?: string | null;
             /**
              * Asset Id
              * Format: uuid
@@ -519,6 +602,28 @@ export interface components {
              */
             kind: "audio";
         };
+        /** Board */
+        Board: {
+            summary: components["schemas"]["BoardSummary"];
+            /** Runs */
+            runs: components["schemas"]["RunDetail"][];
+        };
+        /**
+         * BoardSummary
+         * @description How many contents are where. Every content is counted once, by its newest run.
+         */
+        BoardSummary: {
+            /** Making */
+            making: number;
+            /** Waiting */
+            waiting: number;
+            /** Stopped */
+            stopped: number;
+            /** Ready */
+            ready: number;
+            /** Published */
+            published: number;
+        };
         /** Body_upload_asset_assets_post */
         Body_upload_asset_assets_post: {
             /** File */
@@ -544,44 +649,15 @@ export interface components {
             scheduled_on: string | null;
             /** Published On */
             published_on: string | null;
-            /** Published Url */
-            published_url: string | null;
-            /** Views */
-            views: number | null;
-            /** Likes */
-            likes: number | null;
-            /** Comments */
-            comments: number | null;
-            /** Shares */
-            shares: number | null;
-            /** Saves */
-            saves: number | null;
-            /** Measured At */
-            measured_at: string | null;
+            /** Posts */
+            posts: components["schemas"]["Post"][];
             /** Runs */
             runs: components["schemas"]["ContentRun"][];
         };
-        /**
-         * ContentChanges
-         * @description Only the fields that are sent change. Sending null empties a field.
-         */
+        /** ContentChanges */
         ContentChanges: {
             /** Scheduled On */
-            scheduled_on?: string | null;
-            /** Published On */
-            published_on?: string | null;
-            /** Published Url */
-            published_url?: string | null;
-            /** Views */
-            views?: number | null;
-            /** Likes */
-            likes?: number | null;
-            /** Comments */
-            comments?: number | null;
-            /** Shares */
-            shares?: number | null;
-            /** Saves */
-            saves?: number | null;
+            scheduled_on: string | null;
         };
         /** ContentRun */
         ContentRun: {
@@ -717,6 +793,8 @@ export interface components {
              * @default 1
              */
             opacity: number;
+            /** Element Id */
+            element_id?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -833,12 +911,29 @@ export interface components {
              */
             duration_ms: number;
         };
+        /** Narration */
+        Narration: {
+            /** Asset Id */
+            asset_id?: string | null;
+            /** Lines */
+            lines: components["schemas"]["SpokenLine"][];
+        };
         /** NewContent */
         NewContent: {
             /** Exercise */
             exercise: string;
             /** Scheduled On */
             scheduled_on?: string | null;
+        };
+        /** NewPosts */
+        NewPosts: {
+            /**
+             * Published On
+             * Format: date
+             */
+            published_on: string;
+            /** Links */
+            links: components["schemas"]["PostLink"][];
         };
         /** NewRun */
         NewRun: {
@@ -867,6 +962,86 @@ export interface components {
             body_parts: string[];
             /** Scenes */
             scenes: components["schemas"]["Scene"][];
+        };
+        /** Post */
+        Post: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "tiktok" | "youtube" | "instagram";
+            /** Url */
+            url: string;
+            /**
+             * Published On
+             * Format: date
+             */
+            published_on: string;
+            /** Views */
+            views: number | null;
+            /** Likes */
+            likes: number | null;
+            /** Comments */
+            comments: number | null;
+            /** Shares */
+            shares: number | null;
+            /** Saves */
+            saves: number | null;
+            /** Measured At */
+            measured_at: string | null;
+        };
+        /**
+         * PostChanges
+         * @description Only the fields that are sent change. A number is emptied by sending null.
+         */
+        PostChanges: {
+            /** Url */
+            url?: string;
+            /**
+             * Published On
+             * Format: date
+             */
+            published_on?: string;
+            /** Views */
+            views?: number | null;
+            /** Likes */
+            likes?: number | null;
+            /** Comments */
+            comments?: number | null;
+            /** Shares */
+            shares?: number | null;
+            /** Saves */
+            saves?: number | null;
+        };
+        /** PostLink */
+        PostLink: {
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "tiktok" | "youtube" | "instagram";
+            /** Url */
+            url: string;
+        };
+        /** RenderSummary */
+        RenderSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+            /** Progress */
+            progress: number;
         };
         /** RenderView */
         RenderView: {
@@ -922,6 +1097,13 @@ export interface components {
             created_at: string;
             /** Finished At */
             finished_at: string | null;
+            /**
+             * Content Id
+             * Format: uuid
+             */
+            content_id: string;
+            /** Posts */
+            posts: components["schemas"]["Post"][];
             /** Steps */
             steps: components["schemas"]["StepView"][];
             /** Stuck Points */
@@ -931,8 +1113,22 @@ export interface components {
             plan: components["schemas"]["Plan"] | null;
             /** Violations */
             violations: components["schemas"]["Violation"][];
+            narration: components["schemas"]["Narration"] | null;
+            /** Shots */
+            shots: {
+                [key: string]: components["schemas"]["Shot"];
+            };
+            /** Scenes */
+            scenes: components["schemas"]["SceneView"][];
+            /** Assets */
+            assets: {
+                [key: string]: string | null;
+            };
             /** Video Id */
             video_id: string | null;
+            newest_render: components["schemas"]["RenderSummary"] | null;
+            /** Finished Render Id */
+            finished_render_id: string | null;
         };
         /** RunRecord */
         RunRecord: {
@@ -1038,6 +1234,33 @@ export interface components {
              */
             form: "image" | "video";
         };
+        /**
+         * SceneView
+         * @description How far the picture or video of one scene is.
+         */
+        SceneView: {
+            /**
+             * Slot
+             * @enum {string}
+             */
+            slot: "hook" | "day1_problem" | "day1_cue" | "day3_calm" | "day3_motion" | "day6_muscle" | "day6_learning" | "day10_feeling" | "day10_payoff" | "cta_follow" | "cta_start";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "image" | "video" | "audio";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "succeeded" | "failed" | "cancelled";
+            /** Error */
+            error: string | null;
+            /** Asset Id */
+            asset_id: string | null;
+            /** Cost Usd */
+            cost_usd: number;
+        };
         /** Shadow */
         Shadow: {
             /**
@@ -1120,6 +1343,8 @@ export interface components {
              * @default 1
              */
             opacity: number;
+            /** Element Id */
+            element_id?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -1179,6 +1404,26 @@ export interface components {
             /** Shadow */
             shadow?: components["schemas"]["Shadow"] | "none" | null;
         };
+        /**
+         * Shot
+         * @description A scene that is ready to be ordered.
+         */
+        Shot: {
+            /**
+             * Form
+             * @enum {string}
+             */
+            form: "image" | "video";
+            /** Prompt */
+            prompt: string;
+            /**
+             * Ratio
+             * @enum {string}
+             */
+            ratio: "1:1" | "3:4";
+            /** Cut Edges */
+            cut_edges: string[];
+        };
         /** Slide */
         Slide: {
             /** Id */
@@ -1214,6 +1459,26 @@ export interface components {
             elements?: (components["schemas"]["TextElement"] | components["schemas"]["ImageElement"] | components["schemas"]["ShapeElement"])[];
             /** Slides */
             slides: components["schemas"]["Slide"][];
+        };
+        /** SpokenLine */
+        SpokenLine: {
+            /**
+             * Slot
+             * @enum {string}
+             */
+            slot: "hook" | "day1_problem" | "day1_cue" | "day3_calm" | "day3_motion" | "day6_muscle" | "day6_learning" | "day10_feeling" | "day10_payoff" | "cta_follow" | "cta_start";
+            /**
+             * Is Card
+             * @default false
+             */
+            is_card: boolean;
+            /** Text */
+            text: string;
+            /**
+             * Word Starts
+             * @default []
+             */
+            word_starts: number[];
         };
         /** StepDetail */
         StepDetail: {
@@ -1343,6 +1608,8 @@ export interface components {
              * @default 1
              */
             opacity: number;
+            /** Element Id */
+            element_id?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -1417,6 +1684,11 @@ export interface components {
              * @default 0
              */
             fade_in: number;
+            /**
+             * Word Starts
+             * @default []
+             */
+            word_starts: number[];
         };
         /** TextPlacement */
         TextPlacement: {
@@ -1568,6 +1840,8 @@ export interface components {
              * @default 1
              */
             opacity: number;
+            /** Element Id */
+            element_id?: string | null;
             /**
              * Asset Id
              * Format: uuid
@@ -1737,6 +2011,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PipelineGraph"];
+                };
+            };
+        };
+    };
+    read_board_runs_board_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Board"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2310,6 +2615,105 @@ export interface operations {
             };
         };
     };
+    add_posts_contents__id__posts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPosts"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Content"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_post_posts__id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_post_posts__id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostChanges"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     upload_asset_assets_post: {
         parameters: {
             query?: never;
@@ -2344,6 +2748,37 @@ export interface operations {
         };
     };
     read_asset_file_assets__id__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_thumbnail_assets__id__thumbnail_get: {
         parameters: {
             query?: never;
             header?: never;

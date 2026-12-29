@@ -26,9 +26,12 @@ const STEP_LABELS: Record<string, string> = {
   write_plan: "대본과 장면",
   check_rules: "규칙 검사",
   approve_plan: "사람 승인",
-  make_assets: "소재 (도형)",
+  make_voice: "음성",
+  write_shots: "생성 프롬프트",
+  make_assets: "이미지와 영상",
   assemble_video: "편집본 조립",
   render_video: "영상 만들기",
+  publish: "게시",
 };
 
 /** A step that is new on the server still shows up, under its own name. */

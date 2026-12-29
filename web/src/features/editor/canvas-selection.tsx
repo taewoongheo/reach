@@ -21,7 +21,7 @@ export function CanvasSelection({
   scale: number;
   showGuides: boolean;
 }) {
-  const { document, selected, select, updateLayer, player } = useEditor();
+  const { document, selected, select, updateLayer, player, chat } = useEditor();
   const frame = usePlayerFrame();
   const [snap, setSnap] = useState(NO_SNAP);
   const visible = document.layers.filter(
@@ -71,12 +71,22 @@ export function CanvasSelection({
           aria-label={`${layer.name} 선택`}
           onClick={(event) => event.stopPropagation()}
           onKeyDown={(event) => event.key === "Enter" && select(layer.id)}
-          onPointerDown={(event) => startMove(event, layer)}
+          onPointerDown={(event) =>
+            event.button === 0 && startMove(event, layer)
+          }
+          onContextMenu={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            chat.open({ x: event.clientX, y: event.clientY }, layer.id);
+          }}
           className={cn(
             "absolute cursor-move touch-none",
             layer.id === selected?.id
               ? "z-10 outline-2 outline-sky-500"
               : "hover:outline hover:outline-sky-500/50",
+            chat.place &&
+              chat.targets.includes(layer.id) &&
+              "outline-2 outline-orange-500",
           )}
           style={{
             left: layer.x * scale,

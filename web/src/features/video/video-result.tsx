@@ -37,30 +37,24 @@ export function VideoResult({
     createRender.error || (!video && videoError) || (!renders && rendersError);
 
   return (
-    <section
-      aria-labelledby="video-title"
-      className="flex gap-6 rounded-xl border p-5"
-    >
+    <section aria-label="영상" className="flex gap-5">
       {finished && (
         <video
           key={finished.id}
-          src={renderFileUrl(finished)}
+          src={renderFileUrl(finished.id)}
           controls
           playsInline
-          className="bg-muted aspect-9/16 w-56 shrink-0 rounded-lg"
+          className="bg-muted aspect-9/16 w-60 shrink-0 rounded-3xl"
         />
       )}
       <div className="flex-1 space-y-3 text-sm">
-        <h2 id="video-title" className="text-base font-semibold">
-          영상
-        </h2>
         {latest && <RenderState render={latest} />}
         {outdated && !isRendering(latest) && (
           <p className="text-amber-700">
             이 파일을 만든 뒤에 편집본이 바뀌었습니다.
           </p>
         )}
-        <div className="flex gap-2">
+        <div className="flex flex-col items-start gap-2">
           <Button
             size="sm"
             nativeButton={false}
@@ -86,7 +80,7 @@ export function VideoResult({
               variant="outline"
               size="sm"
               nativeButton={false}
-              render={<a href={renderFileUrl(finished)} />}
+              render={<a href={renderFileUrl(finished.id)} />}
             >
               내려받기
             </Button>

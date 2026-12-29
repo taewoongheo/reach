@@ -20,6 +20,7 @@ import type { Video } from "@/features/video/queries";
 
 import { EditingSession, type SessionState } from "./editing-session";
 import { clamp, replaceLayer } from "./edits";
+import { useChat } from "./use-chat";
 
 type Editor = SessionState & {
   session: EditingSession;
@@ -29,6 +30,7 @@ type Editor = SessionState & {
   player: RefObject<PlayerRef | null>;
   currentFrame: () => number;
   seek: (frame: number) => void;
+  chat: ReturnType<typeof useChat>;
 };
 
 const EditorContext = createContext<Editor | null>(null);
@@ -54,6 +56,7 @@ export function EditorProvider({
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const player = useRef<PlayerRef>(null);
+  const chat = useChat();
   useSaveOnLeave(session);
 
   const currentFrame = () => player.current?.getCurrentFrame() ?? 0;
@@ -79,6 +82,7 @@ export function EditorProvider({
         player,
         currentFrame,
         seek,
+        chat,
       }}
     >
       {children}

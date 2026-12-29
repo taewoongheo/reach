@@ -7,14 +7,13 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const MENU = [
-  { href: "/", section: "/runs", label: "제작", icon: Clapperboard },
+  { href: "/", label: "제작", icon: Clapperboard },
   {
     href: "/calendar",
-    section: "/calendar",
     label: "캘린더",
     icon: CalendarDays,
   },
-  { href: "/history", section: "/history", label: "기록", icon: History },
+  { href: "/history", label: "기록", icon: History },
 ];
 
 export function AppSidebar() {
@@ -26,8 +25,8 @@ export function AppSidebar() {
     >
       <p className="px-3 pb-5 text-base font-semibold tracking-tight">reach</p>
       <ul className="space-y-0.5">
-        {MENU.map(({ href, section, label, icon: Icon }) => {
-          const active = pathname === href || pathname.startsWith(section);
+        {MENU.map(({ href, label, icon: Icon }) => {
+          const active = pathname === href;
           return (
             <li key={href}>
               <Link
