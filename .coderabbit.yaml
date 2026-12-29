@@ -30,6 +30,15 @@ reviews:
       instructions: >-
         A job queue on PostgreSQL with leases. Check for lost jobs, two workers on one job,
         and state written by a worker that no longer holds the lease.
+    - path: "server/app/pipeline/**"
+      instructions: >-
+        A LangGraph pipeline that pauses for a person and continues in another process. Check that
+        a repeated job, a second click, or a crash between two writes can't apply a decision twice
+        or leave a run stuck.
+    - path: "server/app/planning/**"
+      instructions: >-
+        Prompts and code-checked rules for one video format. The rules must accept the reference
+        episode in tests/planning_samples.py.
     - path: "server/app/slideshow/**"
       instructions: >-
         The slide document schema is specified in docs/slide-document.md. Flag changes that

@@ -5,9 +5,9 @@ from pydantic import BaseModel, field_validator
 from sqlalchemy import select
 
 from app.llm.claude_cli import ClaudeCLI, parse_result
-from app.llm.client import LLMClient
-from app.llm.model import Completion, LLMError, Usage
+from app.llm.model import LLMError, Usage
 from app.tables import LLMCallRow
+from tests.fakes import ScriptedModel, client
 
 
 class Line(BaseModel):
@@ -21,22 +21,8 @@ class Line(BaseModel):
         return value
 
 
-class ScriptedModel:
-    """Answers with the given outputs in order. An exception in the list is raised instead."""
-
-    def __init__(self, *answers) -> None:
-        self.answers = list(answers)
-
-    async def complete(self, **request) -> Completion:
-        answer = self.answers.pop(0)
-        if isinstance(answer, Exception):
-            raise answer
-        return Completion(output=answer, usage=Usage(input_tokens=10, output_tokens=5))
-
-
 async def ask(model: ScriptedModel) -> Line:
-    client = LLMClient(model, backoff_seconds=0)
-    return await client.ask(Line, purpose="test", model="any", system="s", prompt="p")
+    return await client(model).ask(Line, purpose="test", model="any", system="s", prompt="p")
 
 
 async def test_records_every_attempt(session):

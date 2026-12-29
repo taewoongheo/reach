@@ -2,11 +2,13 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
-from sqlalchemy import DateTime, Index, String, func
+from sqlalchemy import DateTime, ForeignKey, Index, String, func
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
+RunStatus = Literal["queued", "running", "waiting", "succeeded", "failed", "cancelled"]
+StepStatus = Literal["running", "waiting", "succeeded", "failed", "cancelled"]
 
 
 class Base(DeclarativeBase):
@@ -14,6 +16,8 @@ class Base(DeclarativeBase):
         datetime: DateTime(timezone=True),
         dict[str, Any]: JSONB,
         JobStatus: String(20),
+        RunStatus: String(20),
+        StepStatus: String(20),
     }
 
 
@@ -47,13 +51,57 @@ class JobRow(Base):
     finished_at: Mapped[datetime | None]
 
 
+class ContentRow(Base):
+    """One episode, from the first idea to its numbers after publishing."""
+
+    __tablename__ = "contents"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    exercise: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class RunRow(Base):
+    """One pass of a content through the pipeline. "waiting" means a person has to decide."""
+
+    __tablename__ = "runs"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    content_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("contents.id"), index=True)
+    # The job that is doing the work now, or did it last.
+    job_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("jobs.id"))
+    status: Mapped[RunStatus] = mapped_column(default="queued")
+    error: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    finished_at: Mapped[datetime | None]
+
+    # Loading must be asked for in the query: async code can't load on first access.
+    content: Mapped[ContentRow] = relationship(lazy="raise")
+    steps: Mapped[list["RunStepRow"]] = relationship(lazy="raise", order_by="RunStepRow.started_at")
+
+
+class RunStepRow(Base):
+    """One execution of a pipeline step. A step that runs again gets a new row."""
+
+    __tablename__ = "run_steps"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("runs.id"), index=True)
+    name: Mapped[str]
+    status: Mapped[StepStatus] = mapped_column(default="running")
+    output: Mapped[dict[str, Any] | None]
+    error: Mapped[str | None]
+    started_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    finished_at: Mapped[datetime | None]
+
+
 class LLMCallRow(Base):
     """One call to a language model, kept whether it succeeded or not."""
 
     __tablename__ = "llm_calls"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    step_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
+    step_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("run_steps.id"), index=True)
     purpose: Mapped[str]
     model: Mapped[str]
     system: Mapped[str]

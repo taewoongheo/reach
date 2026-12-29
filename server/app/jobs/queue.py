@@ -61,6 +61,24 @@ async def extend_lease(session: AsyncSession, job_id: uuid.UUID, worker: str) ->
     return cancel_requested is False
 
 
+async def cancel(session: AsyncSession, job_id: uuid.UUID) -> bool:
+    """Cancel in the caller's transaction. Return False when a worker has to stop its work first."""
+    cancelled = await session.scalar(
+        update(JobRow)
+        .where(JobRow.id == job_id, JobRow.status == "queued")
+        .values(status="cancelled", finished_at=func.now())
+        .returning(JobRow.id)
+    )
+    if cancelled:
+        return True
+    await session.execute(
+        update(JobRow)
+        .where(JobRow.id == job_id, JobRow.status == "running")
+        .values(cancel_requested=True)
+    )
+    return False
+
+
 async def finish(
     session: AsyncSession,
     job_id: uuid.UUID,

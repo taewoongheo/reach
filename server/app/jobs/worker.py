@@ -75,6 +75,11 @@ class Worker:
         if handler is None:
             await self._finish(job, "failed", f"unknown job kind: {job.kind}")
             return
+        if job.cancel_requested:
+            # Cancelled while its last worker was dying.
+            await handler.on_cancelled(job.payload, "cancelled")
+            await self._finish(job, "cancelled")
+            return
         if job.attempts > queue.MAX_ATTEMPTS:
             # Every worker that tried this job died. Trying again would kill the next one.
             reason = f"the worker stopped {queue.MAX_ATTEMPTS} times while doing this"

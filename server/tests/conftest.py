@@ -6,10 +6,13 @@ SERVER_URL = os.environ.get("DATABASE_URL", "postgresql+psycopg://reach:reach@lo
 os.environ["DATABASE_URL"] = SERVER_URL.rsplit("/", 1)[0] + f"/{TEST_DATABASE}"
 
 import pytest  # noqa: E402
+from httpx import ASGITransport, AsyncClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 from sqlalchemy.ext.asyncio import create_async_engine  # noqa: E402
 
+from app.config import settings  # noqa: E402
 from app.db import SessionLocal, engine  # noqa: E402
+from app.main import app  # noqa: E402
 from app.tables import Base  # noqa: E402
 
 
@@ -33,3 +36,9 @@ async def session(database):
     tables = ", ".join(table.name for table in Base.metadata.sorted_tables)
     async with engine.begin() as connection:
         await connection.execute(text(f"TRUNCATE {tables}"))
+
+
+@pytest.fixture
+async def client():
+    async with AsyncClient(transport=ASGITransport(app), base_url=settings.api_url) as client:
+        yield client

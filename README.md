@@ -11,6 +11,8 @@ reach/
 │     ├─ main.py       The API
 │     ├─ worker.py     The process that does the long work
 │     ├─ jobs/         Job queue in PostgreSQL
+│     ├─ pipeline/     The steps of a video, their order, and the record of each run
+│     ├─ planning/     Prompts and rules for the script and the scenes
 │     └─ llm/          Every language model call goes through here
 ├─ web/                Next.js · React · TypeScript · Tailwind CSS
 ├─ docs/               Specs and decision records

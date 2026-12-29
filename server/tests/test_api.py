@@ -1,14 +1,4 @@
-import pytest
-from httpx import ASGITransport, AsyncClient
-
 from app.config import settings
-from app.main import app
-
-
-@pytest.fixture
-async def client():
-    async with AsyncClient(transport=ASGITransport(app), base_url=settings.api_url) as client:
-        yield client
 
 
 async def test_other_sites_cannot_call_the_api(client):
