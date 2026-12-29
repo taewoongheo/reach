@@ -1,4 +1,9 @@
-import type { Layer, LayerOf, VideoDocument } from "@/features/video/document";
+import {
+  layerEnd,
+  type Layer,
+  type LayerOf,
+  type VideoDocument,
+} from "@/features/video/document";
 import type { Schemas } from "@/lib/api-client";
 
 // Every function here returns a new value and changes nothing it was given.
@@ -46,6 +51,11 @@ export function copyLayer(layer: Layer): Layer {
   return { ...layer, id: crypto.randomUUID() };
 }
 
+/** Both halves need at least one frame. */
+export function canSplit(layer: Layer, frame: number) {
+  return frame > layer.start && frame < layerEnd(layer);
+}
+
 /** Cut a layer in two at a frame of the video. */
 export function splitLayer(
   document: VideoDocument,
@@ -55,10 +65,14 @@ export function splitLayer(
   return {
     ...document,
     layers: document.layers.flatMap((layer) => {
+      if (layer.id !== id || !canSplit(layer, frame)) return [layer];
       const cut = frame - layer.start;
-      if (layer.id !== id || cut <= 0 || cut >= layer.duration) return [layer];
-      const first = trimEnd(layer, cut - layer.duration);
-      const second = trimStart({ ...layer, id: crypto.randomUUID() }, cut);
+      // The second half keeps the id, so the half on screen stays selected.
+      const first = trimEnd(
+        { ...layer, id: crypto.randomUUID() },
+        cut - layer.duration,
+      );
+      const second = trimStart(layer, cut);
       // The text is already visible at the cut.
       if (second.kind === "text") second.fade_in = 0;
       return [first, second];
