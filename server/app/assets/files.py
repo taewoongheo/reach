@@ -1,0 +1,93 @@
+"""Uploaded files: where they are kept and what is inside them."""
+
+import json
+import uuid
+from dataclasses import dataclass
+from pathlib import Path
+
+from fastapi import UploadFile
+
+from app.config import settings
+from app.process import run_process
+from app.tables import AssetKind
+
+MAX_BYTES = 500 * 1024 * 1024
+CHUNK_BYTES = 1024 * 1024
+
+# What browsers can show, and so what the renderer can draw. An SVG is not here: it can contain
+# scripts, which would run with the rights of this API when someone opens the file.
+KINDS: dict[str, AssetKind] = {
+    "image/png": "image",
+    "image/jpeg": "image",
+    "image/webp": "image",
+    "video/mp4": "video",
+    "video/webm": "video",
+    "audio/mpeg": "audio",
+    "audio/mp4": "audio",
+    "audio/x-m4a": "audio",
+    "audio/wav": "audio",
+    "audio/x-wav": "audio",
+}
+
+
+class BadFile(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class MediaInfo:
+    width: int | None
+    height: int | None
+    duration_seconds: float | None
+
+
+def path_of(asset_id: uuid.UUID) -> Path:
+    # Named by us, never by the uploader, whose name could point outside the folder.
+    return settings.data_dir / "assets" / str(asset_id)
+
+
+async def store(upload: UploadFile, asset_id: uuid.UUID) -> tuple[AssetKind, MediaInfo]:
+    """Save an upload and look inside it. Nothing stays on disk when the file is refused."""
+    kind = KINDS.get(upload.content_type or "")
+    if kind is None:
+        raise BadFile("PNG, JPEG, WebP, MP4, WebM, MP3, M4A, WAV 파일만 올릴 수 있습니다")
+    path = path_of(asset_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        await _write(upload, path)
+        return kind, await inspect(path, kind)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+
+
+async def _write(upload: UploadFile, path: Path) -> None:
+    size = 0
+    with path.open("wb") as file:
+        while chunk := await upload.read(CHUNK_BYTES):
+            size += len(chunk)
+            if size > MAX_BYTES:
+                raise BadFile("파일이 500MB를 넘습니다")
+            file.write(chunk)
+
+
+async def inspect(path: Path, kind: AssetKind) -> MediaInfo:
+    """Ask ffprobe, because the type the browser sent is only a guess from the file's name."""
+    command = ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(path)]
+    result = await run_process(command, timeout=30)
+    if result.exit_code != 0:
+        raise BadFile("읽을 수 없는 파일입니다")
+    found = json.loads(result.stdout)
+
+    stream_type = "audio" if kind == "audio" else "video"
+    streams = [s for s in found.get("streams", []) if s.get("codec_type") == stream_type]
+    if not streams:
+        raise BadFile("파일 안에 재생할 내용이 없습니다")
+    duration = found.get("format", {}).get("duration")
+    if kind != "image" and duration is None:
+        raise BadFile("길이를 알 수 없는 파일입니다")
+    return MediaInfo(
+        width=streams[0].get("width"),
+        height=streams[0].get("height"),
+        duration_seconds=None if kind == "image" else float(duration),
+    )

@@ -8,6 +8,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 JobStatus = Literal["queued", "running", "done", "failed", "cancelled"]
 RunStatus = Literal["queued", "running", "waiting", "succeeded", "failed", "cancelled"]
+AssetKind = Literal["image", "video", "audio"]
 RenderStatus = Literal["queued", "running", "succeeded", "failed", "cancelled"]
 StepStatus = Literal["running", "waiting", "succeeded", "failed", "cancelled"]
 
@@ -18,6 +19,7 @@ class Base(DeclarativeBase):
         dict[str, Any]: JSONB,
         JobStatus: String(20),
         RunStatus: String(20),
+        AssetKind: String(20),
         RenderStatus: String(20),
         StepStatus: String(20),
     }
@@ -119,6 +121,21 @@ class VideoRevisionRow(Base):
     video_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("videos.id"), primary_key=True)
     number: Mapped[int] = mapped_column(primary_key=True)
     document: Mapped[dict[str, Any]]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class AssetRow(Base):
+    """A file that a video can use. The file itself is on disk."""
+
+    __tablename__ = "assets"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    name: Mapped[str]
+    kind: Mapped[AssetKind]
+    content_type: Mapped[str]
+    width: Mapped[int | None]
+    height: Mapped[int | None]
+    duration_seconds: Mapped[float | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
