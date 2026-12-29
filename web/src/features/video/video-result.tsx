@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format";
 
@@ -48,6 +50,13 @@ export function VideoResult({ videoId }: { videoId: string }) {
           </p>
         )}
         <div className="flex gap-2">
+          <Button
+            size="sm"
+            nativeButton={false}
+            render={<Link href={`/videos/${videoId}`} />}
+          >
+            편집하기
+          </Button>
           <Button
             variant="outline"
             size="sm"

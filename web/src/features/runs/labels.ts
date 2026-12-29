@@ -85,3 +85,7 @@ export function describeCamera(scene: Scene) {
     HEIGHT_LABELS[scene.camera_height],
   ].join(" · ");
 }
+
+export function videoTitle(exercise: string) {
+  return `What happens after 10 ${exercise} days?`;
+}

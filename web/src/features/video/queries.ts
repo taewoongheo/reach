@@ -7,7 +7,12 @@ import {
 
 import { api, API_URL, unwrap, type Schemas } from "@/lib/api-client";
 
+import type { VideoDocument } from "./document";
+
 export type RenderView = Schemas["RenderView"];
+export type Video = Omit<Schemas["VideoView"], "document"> & {
+  document: VideoDocument;
+};
 
 const POLL_MS = 1000;
 
@@ -15,11 +20,17 @@ export function isRendering(render: RenderView | undefined) {
   return render?.status === "queued" || render?.status === "running";
 }
 
+export async function fetchVideo(id: string) {
+  const video = await unwrap(
+    api.GET("/videos/{id}", { params: { path: { id } } }),
+  );
+  return video as Video;
+}
+
 export function useVideo(id: string) {
   return useQuery({
     queryKey: ["videos", id],
-    queryFn: () =>
-      unwrap(api.GET("/videos/{id}", { params: { path: { id } } })),
+    queryFn: () => fetchVideo(id),
   });
 }
 

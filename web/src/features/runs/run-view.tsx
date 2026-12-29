@@ -6,6 +6,7 @@ import { useState } from "react";
 import { PageHeader } from "@/components/page-header";
 import { VideoResult } from "@/features/video/video-result";
 
+import { videoTitle } from "./labels";
 import { PipelineGraph } from "./pipeline-graph";
 import { PlanReview } from "./plan-review";
 import { PlanTable } from "./plan-table";
@@ -25,7 +26,7 @@ export function RunView() {
 
   return (
     <>
-      <PageHeader title={`What happens after 10 ${run.exercise} days?`}>
+      <PageHeader title={videoTitle(run.exercise)}>
         <RunStatusBadge status={run.status} />
         <RunControls run={run} />
       </PageHeader>
