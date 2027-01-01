@@ -12,6 +12,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { boardUrl } from "@/features/board/selection";
+import { planUrl } from "@/features/plans/url";
 import { videoTitle } from "@/features/runs/labels";
 import { RunStatusBadge } from "@/features/runs/run-status-badge";
 import { formatDateTime } from "@/lib/format";
@@ -43,14 +44,20 @@ export function ContentSheet({
           <>
             <SheetHeader>
               <SheetTitle className="pr-8">
-                {videoTitle(content.exercise)}
+                {content.exercise
+                  ? videoTitle(content.exercise)
+                  : content.title}
               </SheetTitle>
               <SheetDescription>
                 {content.published_on ? "게시함" : "아직 올리지 않았습니다"}
               </SheetDescription>
             </SheetHeader>
             <div className="space-y-6 px-4 pb-6">
-              <Production content={content} onDeleted={onClose} />
+              {content.plan_run_id ? (
+                <ApprovedPlan runId={content.plan_run_id} />
+              ) : (
+                <Production content={content} onDeleted={onClose} />
+              )}
               {/* The key starts the forms over when another content is opened. */}
               <Publishing key={content.id} content={content} />
             </div>
@@ -58,6 +65,25 @@ export function ContentSheet({
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+function ApprovedPlan({ runId }: { runId: string }) {
+  return (
+    <section className="space-y-2">
+      <h3 className="font-medium">기획</h3>
+      <p className="text-muted-foreground text-sm">
+        승인한 대본이 있습니다. 영상은 아직 자동으로 만들 수 없습니다.
+      </p>
+      <Button
+        size="sm"
+        variant="outline"
+        nativeButton={false}
+        render={<Link href={planUrl(runId)} />}
+      >
+        대본 보기
+      </Button>
+    </section>
   );
 }
 

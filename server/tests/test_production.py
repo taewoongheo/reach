@@ -13,8 +13,8 @@ from sqlalchemy import select
 
 from app.assets import files
 from app.config import settings
-from app.pipeline import steps
-from app.pipeline.state import PipelineContext
+from app.pipeline.step import RunContext, perform
+from app.pipeline.steps import STEPS
 from app.planning.template import build_plan
 from app.production import muse, narration, provider, scenes, speech, word_times
 from app.production.background import remove_background
@@ -163,11 +163,11 @@ async def test_an_approved_plan_becomes_an_edit_with_pictures_and_voice(
     session.add(run)
     await session.commit()
 
-    context = PipelineContext(run.id, client(ScriptedModel(EPISODE.model_dump())))
+    context = RunContext(run.id, client(ScriptedModel(EPISODE.model_dump())))
     state = {"plan": PLAN.model_dump()}
     for name in ("make_voice", "write_shots", "make_assets", "assemble_video"):
         # The state is saved as JSON between two steps.
-        state |= json.loads(json.dumps(await steps.perform(name, state, context)))
+        state |= json.loads(json.dumps(await perform(STEPS, name, state, context)))
 
     video = await store.load(session, uuid.UUID(state["video_id"]))
     kinds = [layer.kind for layer in video.document.layers]

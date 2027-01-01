@@ -1,17 +1,12 @@
 """The steps of the pipeline. Each takes its input and returns what it changes in the state."""
 
 import uuid
-from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
-from typing import Any
 
 from langgraph.types import interrupt
 from sqlalchemy import select
 
 from app.config import settings
 from app.db import SessionLocal
-from app.llm.client import LLMClient
-from app.pipeline import runs
 from app.pipeline.inputs import (
     ApprovePlanInput,
     AssembleVideoInput,
@@ -19,12 +14,12 @@ from app.pipeline.inputs import (
     MakeAssetsInput,
     MakeVoiceInput,
     RenderVideoInput,
-    StepInput,
     SuggestStuckPointsInput,
     WritePlanInput,
     WriteShotsInput,
 )
-from app.pipeline.state import PipelineContext, PipelineState, StepName
+from app.pipeline.state import PipelineState, StepName
+from app.pipeline.step import Step, StepContext, StepError
 from app.planning import planner
 from app.planning.rules import check_plan
 from app.planning.template import build_plan
@@ -32,17 +27,6 @@ from app.production import narration, scenes, shots
 from app.tables import AssetRow
 from app.video import renders, store
 from app.video.assemble import assemble
-
-
-class StepError(Exception):
-    pass
-
-
-@dataclass(frozen=True)
-class StepContext:
-    run_id: uuid.UUID
-    step_id: uuid.UUID
-    llm: LLMClient
 
 
 async def suggest_stuck_points(
@@ -143,12 +127,6 @@ async def render_video(given: RenderVideoInput, context: StepContext) -> Pipelin
     return {"render_id": str(render.id)}
 
 
-@dataclass(frozen=True)
-class Step:
-    run: Callable[[Any, StepContext], Awaitable[PipelineState]]
-    input: type[StepInput]
-
-
 STEPS: dict[StepName, Step] = {
     "suggest_stuck_points": Step(suggest_stuck_points, SuggestStuckPointsInput),
     "write_plan": Step(write_plan, WritePlanInput),
@@ -160,16 +138,3 @@ STEPS: dict[StepName, Step] = {
     "assemble_video": Step(assemble_video, AssembleVideoInput),
     "render_video": Step(render_video, RenderVideoInput),
 }
-
-
-async def perform(
-    name: StepName, state: Mapping[str, Any], context: PipelineContext
-) -> PipelineState:
-    """Run one step, and record when it ran and what it gave."""
-    step = STEPS[name]
-    step_id = await runs.start_step(context.run_id, name)
-    # A failure isn't recorded here: the job that does the work marks the run and its step.
-    given = step.input.model_validate(step.input.pick(state))
-    changes = await step.run(given, StepContext(context.run_id, step_id, context.llm))
-    await runs.finish_step(step_id, changes)
-    return changes

@@ -13,8 +13,13 @@ export function RunControls({ run }: { run: RunDetail }) {
   if (run.status === "succeeded") return null;
   if (run.status === "paused") return <GoOn run={run} />;
   if (run.status === "failed" || run.status === "cancelled")
-    return <Retry run={run} />;
-  return <Cancel run={run} />;
+    return (
+      <Retry
+        runId={run.id}
+        label={run.only_step ? "다시 시도" : "멈춘 단계부터 다시"}
+      />
+    );
+  return <Cancel runId={run.id} />;
 }
 
 function GoOn({ run }: { run: RunDetail }) {
@@ -46,8 +51,8 @@ function GoOn({ run }: { run: RunDetail }) {
   );
 }
 
-function Retry({ run }: { run: RunDetail }) {
-  const retry = useRetryRun(run.id);
+export function Retry({ runId, label }: { runId: string; label: string }) {
+  const retry = useRetryRun(runId);
   return (
     <>
       <Button
@@ -56,15 +61,15 @@ function Retry({ run }: { run: RunDetail }) {
         disabled={retry.isPending}
         onClick={() => retry.mutate(undefined)}
       >
-        {run.only_step ? "다시 시도" : "멈춘 단계부터 다시"}
+        {label}
       </Button>
       <Problem error={retry.error} />
     </>
   );
 }
 
-function Cancel({ run }: { run: RunDetail }) {
-  const cancel = useCancelRun(run.id);
+export function Cancel({ runId }: { runId: string }) {
+  const cancel = useCancelRun(runId);
   return (
     <>
       <Button

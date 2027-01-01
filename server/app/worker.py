@@ -8,16 +8,21 @@ from app.jobs.worker import Worker
 from app.llm.client import llm
 from app.pipeline import runs
 from app.pipeline.checkpoints import open_checkpointer
-from app.pipeline.executor import PipelineExecutor
+from app.pipeline.executor import RunExecutor
 from app.pipeline.graph import build_graph
+from app.plan_loop.graph import build_plan_loop
 from app.video import renders
 
 
 async def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     async with open_checkpointer() as checkpointer:
-        pipeline = PipelineExecutor(build_graph(checkpointer), llm)
-        worker = Worker({runs.JOB_KIND: pipeline.handler, renders.JOB_KIND: renders.handler})
+        executor = RunExecutor(
+            pipeline=build_graph(checkpointer),
+            plan_loop=build_plan_loop(checkpointer),
+            llm=llm,
+        )
+        worker = Worker({runs.JOB_KIND: executor.handler, renders.JOB_KIND: renders.handler})
         await run_until_stopped(worker)
 
 

@@ -61,6 +61,14 @@ async def start_experiment(session: AsyncSession, step: StepName, state: dict[st
     return run
 
 
+async def start_plan_loop(session: AsyncSession, settings: dict[str, Any]) -> RunRow:
+    """Look for a topic and write a script about it. It becomes a content once it is approved."""
+    run = RunRow(id=uuid.uuid4(), settings=settings)
+    session.add(run)
+    await _enqueue(session, run.id)
+    return run
+
+
 async def exist_for(
     session: AsyncSession, content_id: uuid.UUID, statuses: Collection[RunStatus] | None = None
 ) -> bool:
@@ -92,10 +100,11 @@ async def submit_decision(
 async def go_until(session: AsyncSession, run_id: uuid.UUID, step: StepName | None) -> bool:
     """Say after which step the run pauses, or None for not at all. A run that stopped goes on.
 
-    Return False when it is over, or when the step is the one it just finished.
+    Return False when it is over, when the step is the one it just finished, or when it is an
+    experiment or a plan loop. Those can't be paused.
     """
     run = await session.scalar(select(RunRow).where(RunRow.id == run_id).with_for_update())
-    if run is None or run.only_step or run.status == "succeeded":
+    if run is None or run.content_id is None or run.status == "succeeded":
         return False
     if step is not None and step == await session.scalar(_last_finished_step(run_id)):
         return False

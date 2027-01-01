@@ -13,16 +13,21 @@ from app.jobs.worker import JobHandler, Payload
 from app.llm.client import LLMClient
 from app.pipeline import runs
 from app.pipeline.runs import RunJob
-from app.pipeline.state import PipelineContext, PipelineState
-from app.pipeline.steps import perform
+from app.pipeline.step import RunContext, perform
+from app.pipeline.steps import STEPS
 from app.production import scenes
 from app.tables import RunRow, RunStatus
 from app.video import renders
 
 
-class PipelineExecutor:
-    def __init__(self, graph: CompiledStateGraph, llm: LLMClient) -> None:
-        self._graph = graph
+class RunExecutor:
+    """Knows both graphs: the one that makes a video, and the plan loop."""
+
+    def __init__(
+        self, *, pipeline: CompiledStateGraph, plan_loop: CompiledStateGraph, llm: LLMClient
+    ) -> None:
+        self._pipeline = pipeline
+        self._plan_loop = plan_loop
         self._llm = llm
 
     @property
@@ -41,19 +46,20 @@ class PipelineExecutor:
 
     async def _try_step(self, job: RunJob, run: RunRow) -> None:
         await runs.mark(job, "running")
-        await perform(run.only_step, run.input, self._context(run))
+        await perform(STEPS, run.only_step, run.input, self._context(run))
         await runs.mark(job, "succeeded")
 
     async def _follow_graph(self, job: RunJob, run: RunRow) -> None:
+        graph = self._pipeline if run.settings is None else self._plan_loop
         config = {"configurable": {"thread_id": str(run.id)}}
-        snapshot = await self._graph.aget_state(config)
+        snapshot = await graph.aget_state(config)
 
         if needs_work(snapshot, job.decision):
             await runs.mark(job, "running")
             given = next_input(job, run, snapshot)
             # One step at a time, so that a person can still say where to pause while it runs.
             while not await runs.has_to_pause(run.id):
-                await self._graph.ainvoke(
+                await graph.ainvoke(
                     given,
                     config,
                     context=self._context(run),
@@ -61,15 +67,15 @@ class PipelineExecutor:
                     # Save each step before the next one, so a crash repeats one step at most.
                     durability="sync",
                 )
-                snapshot = await self._graph.aget_state(config)
+                snapshot = await graph.aget_state(config)
                 if snapshot.interrupts or not snapshot.next:
                     break
                 given = None
 
         await runs.mark(job, status_at(snapshot))
 
-    def _context(self, run: RunRow) -> PipelineContext:
-        return PipelineContext(run_id=run.id, llm=self._llm)
+    def _context(self, run: RunRow) -> RunContext:
+        return RunContext(run_id=run.id, llm=self._llm)
 
     async def on_failed(self, payload: Payload, reason: str) -> None:
         job = RunJob.from_payload(payload)
@@ -100,12 +106,14 @@ def needs_work(snapshot: StateSnapshot, decision: dict[str, Any] | None) -> bool
     return not finished
 
 
-def next_input(job: RunJob, run: RunRow, snapshot: StateSnapshot) -> PipelineState | Command | None:
+def next_input(
+    job: RunJob, run: RunRow, snapshot: StateSnapshot
+) -> dict[str, Any] | Command | None:
     if snapshot.interrupts:
         return Command(resume=job.decision)
     if snapshot.next:
         return None  # continue with the step that was about to run
-    return {"exercise": run.exercise}
+    return {"exercise": run.exercise} if run.settings is None else {"settings": run.settings}
 
 
 def status_at(snapshot: StateSnapshot) -> RunStatus:

@@ -1,8 +1,4 @@
-import uuid
-from dataclasses import dataclass
 from typing import Any, Literal, TypedDict
-
-from app.llm.client import LLMClient
 
 StepName = Literal[
     "suggest_stuck_points",
@@ -40,11 +36,3 @@ class PipelineState(TypedDict, total=False):
     assets: dict[str, str | None]
     video_id: str
     render_id: str
-
-
-@dataclass(frozen=True)
-class PipelineContext:
-    """What the steps need but must not be saved with the state."""
-
-    run_id: uuid.UUID
-    llm: LLMClient

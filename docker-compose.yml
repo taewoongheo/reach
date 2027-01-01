@@ -2,7 +2,8 @@
 # the Claude CLI (logged in on this machine) and the Node renderer.
 services:
   db:
-    image: postgres:17
+    # PostgreSQL 17 with the pgvector extension, which finds the texts closest in meaning.
+    image: pgvector/pgvector:pg17-trixie
     environment:
       # The same values as the default DATABASE_URL in server/app/config.py.
       POSTGRES_USER: reach

@@ -3,8 +3,9 @@
 from app.jobs.worker import Worker
 from app.pipeline import runs
 from app.pipeline.checkpoints import open_checkpointer
-from app.pipeline.executor import PipelineExecutor
+from app.pipeline.executor import RunExecutor
 from app.pipeline.graph import build_graph
+from app.plan_loop.graph import build_plan_loop
 from tests.fakes import client
 from tests.planning_samples import DEADLIFT, STUCK_POINTS
 from tests.production_samples import EPISODE
@@ -45,7 +46,11 @@ async def work(model) -> None:
 
 
 def new_worker(checkpointer, model, **options) -> Worker:
-    executor = PipelineExecutor(build_graph(checkpointer), client(model))
+    executor = RunExecutor(
+        pipeline=build_graph(checkpointer),
+        plan_loop=build_plan_loop(checkpointer),
+        llm=client(model),
+    )
     return Worker({runs.JOB_KIND: executor.handler}, **options)
 
 

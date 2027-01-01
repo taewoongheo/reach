@@ -11,7 +11,7 @@ from sqlalchemy.orm import selectinload
 from app.contents.schema import Content, ContentChanges, ContentRun, NewContent, NewPosts
 from app.db import SessionDep
 from app.pipeline import runs
-from app.tables import ContentRow, PostRow
+from app.tables import ContentRow, PlanRow, PostRow
 
 router = APIRouter(prefix="/contents", tags=["contents"])
 
@@ -77,6 +77,8 @@ async def delete_content(content: ContentDep, session: SessionDep) -> None:
     """Take back a content that was added by mistake. One with work in it stays."""
     if await runs.exist_for(session, content.id):
         raise HTTPException(status_code=409, detail="제작 기록이 있는 콘텐츠는 지울 수 없습니다")
+    if await session.scalar(select(PlanRow.id).where(PlanRow.content_id == content.id)):
+        raise HTTPException(status_code=409, detail="승인한 기획이 있는 콘텐츠는 지울 수 없습니다")
     if await session.scalar(select(PostRow.id).where(PostRow.content_id == content.id).limit(1)):
         raise HTTPException(status_code=409, detail="게시한 콘텐츠는 지울 수 없습니다")
     await session.delete(content)
@@ -85,6 +87,9 @@ async def delete_content(content: ContentDep, session: SessionDep) -> None:
 
 @router.post("/{id}/runs", status_code=201)
 async def start_run(content: ContentDep, session: SessionDep) -> ContentRun:
+    if content.exercise is None:
+        detail = "기획으로 만든 콘텐츠는 아직 영상을 자동으로 만들 수 없습니다"
+        raise HTTPException(status_code=409, detail=detail)
     if await runs.exist_for(session, content.id, statuses=runs.ACTIVE):
         raise HTTPException(status_code=409, detail="이미 만들고 있는 콘텐츠입니다")
     run = await runs.start(session, content)
@@ -106,9 +111,9 @@ async def add_posts(body: NewPosts, content: ContentDep, session: SessionDep) ->
 
 
 async def read(session: AsyncSession, query: Select[tuple[ContentRow]]) -> list[Content]:
-    # Two more queries bring the runs and posts of all contents, instead of two per content.
-    together = (selectinload(ContentRow.runs), selectinload(ContentRow.posts))
-    rows = await session.scalars(query.options(*together))
+    # Three more queries bring the rest of all contents, instead of three per content.
+    rest = (ContentRow.runs, ContentRow.posts, ContentRow.plan)
+    rows = await session.scalars(query.options(*map(selectinload, rest)))
     return [Content.model_validate(row) for row in rows]
 
 

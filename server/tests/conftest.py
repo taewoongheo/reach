@@ -39,6 +39,7 @@ async def database():
         await connection.execute(text(f"CREATE DATABASE {TEST_DATABASE}"))
     await admin.dispose()
     async with engine.begin() as connection:
+        await connection.execute(text("CREATE EXTENSION vector"))
         await connection.run_sync(Base.metadata.create_all)
     yield
     await engine.dispose()

@@ -103,7 +103,10 @@ class Content(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    exercise: str
+    title: str
+    # Empty for a content that began with a plan. There is no pipeline that makes its video yet.
+    exercise: str | None
+    plan_run_id: uuid.UUID | None
     scheduled_on: date | None
     published_on: date | None
     posts: list[Post]
