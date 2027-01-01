@@ -5,36 +5,15 @@ models say what is wrong with it.
 """
 
 import uuid
-from collections.abc import Mapping
-from typing import Any, Self
+from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import Field, model_validator
 
+from app.pipeline.step import StepInput
 from app.planning.schema import Exercise, Plan, PlanDraft, Slot, StuckPoint, Violation
 from app.production.narration import Narration
 from app.production.scenes import MUSCLE_GUIDE
 from app.production.shots import LIT, Shot
-
-
-class StepInput(BaseModel):
-    # A misspelled name must not go unnoticed when someone types the input.
-    model_config = ConfigDict(extra="forbid")
-
-    @classmethod
-    def pick(cls, state: Mapping[str, Any]) -> dict[str, Any]:
-        """The part of the state that this step looks at."""
-        return {name: state[name] for name in cls.model_fields if name in state}
-
-    @classmethod
-    def arrange(cls, given: dict[str, Any]) -> dict[str, Any]:
-        """The same values in the order of the model, to be read by a person.
-
-        The database sorts names by their length. An input that isn't complete stays as it is.
-        """
-        try:
-            return cls.model_validate(given).model_dump(mode="json", exclude_unset=True)
-        except ValidationError:
-            return given
 
 
 class SuggestStuckPointsInput(StepInput):

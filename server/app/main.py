@@ -14,6 +14,7 @@ from app.contents.posts import router as posts_router
 from app.contents.routes import router as contents_router
 from app.pipeline.experiments import router as experiments_router
 from app.pipeline.routes import router as pipeline_router
+from app.plan_loop.routes import router as plan_loop_router
 from app.slideshow.routes import router as slideshow_router
 from app.video.routes import router as video_router
 
@@ -56,6 +57,7 @@ app.add_middleware(
 
 app.include_router(pipeline_router)
 app.include_router(experiments_router)
+app.include_router(plan_loop_router)
 app.include_router(video_router)
 app.include_router(contents_router)
 app.include_router(posts_router)

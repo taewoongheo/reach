@@ -120,7 +120,9 @@ async def read_step(id: uuid.UUID, step_id: uuid.UUID, session: SessionDep) -> S
 
 @router.post("/{id}/decision", status_code=202)
 async def decide(id: uuid.UUID, decision: Decision, session: SessionDep) -> None:
-    await load_run(session, id)
+    run = await load_run(session, id)
+    if run.settings is not None:
+        raise HTTPException(status_code=409, detail="기획 루프는 기획 화면에서 결정합니다")
     if not await runs.submit_decision(session, id, decision.model_dump(mode="json")):
         detail = "이미 결정했거나, 그사이 기획이 바뀌었습니다"
         raise HTTPException(status_code=409, detail=detail)

@@ -1,0 +1,390 @@
+"""From an empty page to an approved script, with a model that only pretends."""
+
+import uuid
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+
+from app.formats.comparison import COMPARISON
+from app.pipeline import runs
+from app.pipeline.step import StepContext
+from app.plan_loop import materials, script, topics
+from app.plan_loop.settings import PlanSettings
+from app.plan_loop.state import Answer, Evidence, JudgedTopic, Line
+from app.plan_loop.steps import SavePlanInput, save_plan
+from app.references import embeddings
+from app.tables import PlanRow, RunRow
+from tests.fakes import ScriptedModel, client
+from tests.pipeline_runs import step_names, work
+from tests.reference_samples import COMMENT, FACTS, fill_library, pretend_to_embed
+
+DROP_SETS, CURLS = "one drop set vs three normal sets (triceps)", "curls vs rows (biceps)"
+TOPICS = {"topics": [{"topic": DROP_SETS, "materials": [1]}, {"topic": CURLS, "materials": []}]}
+QUERIES = {search.name: search.example for search in COMPARISON.searches}
+LINES = {
+    "hook": ("One drop set grew the triceps twice as much as three full sets.", [3]),
+    "setup": ("16 guys, 6 weeks, triceps pushdowns.", [1]),
+    "sides": ("Half did three sets. The other half did one drop set.", [3]),
+    "taunt": ("And it was over in a fraction of the time.", []),
+    "measurement": ("Then they scanned their arms with an MRI.", [2]),
+    "result": ("Three sets, plus 5%. One drop set, plus 10.", [3]),
+    "share": ("Send this to the guy who spends an hour on arms.", []),
+}
+
+
+def judgement(*points: int) -> dict:
+    """For each topic, how many of the questions that give a point are answered with yes."""
+    optional = sum(not question.required for question in COMPARISON.questions)
+
+    def answers(count: int) -> list[dict]:
+        left = iter([True] * count + [False] * (optional - count))
+        return [
+            {"reason": "이유", "yes": question.required or next(left)}
+            for question in COMPARISON.questions
+        ]
+
+    return {"topics": [answers(count) for count in points]}
+
+
+def draft(*, missing: str | None = None, **changes: tuple[str, list[int]] | None) -> dict:
+    lines = {slot: line for slot, line in (LINES | changes).items() if line}
+    return {
+        "lines": [
+            {"slot": slot, "text": text, "evidence": evidence}
+            for slot, (text, evidence) in lines.items()
+        ],
+        "labels": {"hook": "결과를 바로 말하기"},
+        "missing": missing,
+    }
+
+
+UNTIL_SCRIPT = (TOPICS, judgement(3, 1), QUERIES)
+
+
+@pytest.fixture(autouse=True)
+def no_models(monkeypatch):
+    monkeypatch.setattr(embeddings, "embed", pretend_to_embed)
+
+
+@pytest.fixture
+async def library(session):
+    return await fill_library(session)
+
+
+async def start(api, **settings) -> str:
+    response = await api.post("/plans", json=settings)
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+async def read(api, id: str) -> dict:
+    return (await api.get(f"/plans/{id}")).json()
+
+
+async def decide(api, id: str, action: str, reason: str | None = None):
+    step_id = (await read(api, id))["steps"][-1]["id"]
+    decision = {"step_id": step_id, "action": action, "reason": reason}
+    return await api.post(f"/plans/{id}/decision", json=decision)
+
+
+# The whole way
+
+
+async def test_an_approved_script_becomes_a_content(api, library):
+    id = await start(api)
+    await work(ScriptedModel(*UNTIL_SCRIPT, draft()))
+
+    plan = await read(api, id)
+    assert plan["status"] == "waiting"
+    assert plan["topic"] == DROP_SETS
+    assert plan["is_exploration"] is False
+    assert [line["slot"] for line in plan["script"]] == list(LINES)
+    assert {item["search"] for item in plan["evidence"]} == set(QUERIES)
+    assert plan["content_id"] is None
+
+    assert (await decide(api, id, "approve")).status_code == 202
+    await work(ScriptedModel())
+    plan = await read(api, id)
+    assert plan["status"] == "succeeded"
+
+    [content] = (await api.get("/contents/undated")).json()
+    assert content["id"] == plan["content_id"]
+    assert (content["title"], content["exercise"]) == (DROP_SETS, None)
+    assert content["plan_run_id"] == id
+    [listed] = (await api.get("/plans")).json()
+    assert (listed["topic"], listed["status"]) == (DROP_SETS, "succeeded")
+
+
+async def test_a_script_is_written_again_with_the_reason(api, library):
+    id = await start(api)
+    model = ScriptedModel(*UNTIL_SCRIPT, draft(), draft(hook=("Three full sets lost.", [3])))
+    await work(model)
+    await decide(api, id, "revise", "훅이 길다")
+    await work(model)
+    assert "훅이 길다" in model.prompts[-1]
+    assert LINES["hook"][0] in model.prompts[-1]
+    plan = await read(api, id)
+    assert plan["script"][0]["text"] == "Three full sets lost."
+    assert plan["topic"] == DROP_SETS
+
+
+async def test_another_topic_starts_without_the_old_script(api, library):
+    id = await start(api)
+    model = ScriptedModel(*UNTIL_SCRIPT, draft(), QUERIES, draft())
+    await work(model)
+    await decide(api, id, "another", "이미 본 주제다")
+    await work(model)
+    plan = await read(api, id)
+    assert plan["tried"] == [DROP_SETS, CURLS]
+    assert "이미 본 주제다" not in model.prompts[-1]
+
+
+async def test_new_materials_are_drawn_when_no_topic_is_left(api, library):
+    id = await start(api)
+    no_study = draft(missing="연구가 없음", setup=None, result=None)
+    one_topic = {"topics": [{"topic": "squats vs lunges (quads)", "materials": []}]}
+    model = ScriptedModel(
+        *(TOPICS, judgement(3, 1)),
+        *(QUERIES, no_study),
+        *(QUERIES, no_study),
+        *(one_topic, judgement(0), QUERIES, draft()),
+    )
+    await work(model)
+    plan = await read(api, id)
+    assert plan["status"] == "waiting"
+    assert step_names(plan).count("draw_materials") == 2
+    # The topics without a study must not be proposed once more.
+    assert DROP_SETS in model.prompts[6]
+
+
+async def test_it_gives_up_after_three_draws(api, library):
+    id = await start(api)
+    await work(ScriptedModel(*[{"topics": []}] * 3))
+    plan = await read(api, id)
+    assert plan["status"] == "failed"
+    assert "3번" in plan["error"]
+    assert plan["topic"] is None
+
+
+async def test_a_person_can_refuse_as_many_topics_as_they_like(api, library):
+    id = await start(api)
+    for number in range(4):
+        topic = {"topics": [{"topic": f"topic {number}", "materials": []}]}
+        await work(ScriptedModel(topic, judgement(0), QUERIES, draft()))
+        assert (await decide(api, id, "another", "재미없다")).status_code == 202
+    assert (await read(api, id))["tried"] == [f"topic {number}" for number in range(4)]
+
+
+async def test_a_wrong_number_is_written_again(api, library):
+    id = await start(api)
+    wrong = draft(result=("Three sets, plus 5%. One drop set, plus 40.", [3]))
+    model = ScriptedModel(*UNTIL_SCRIPT, wrong, draft())
+    await work(model)
+    assert "result says 40" in model.prompts[-1]
+    plan = await read(api, id)
+    assert plan["problem"] is None
+    assert step_names(plan).count("write_script") == 2
+
+
+async def test_the_settings_reach_the_steps(api, library):
+    id = await start(api, explore_every=1, exploration={"facts": 0, "comments": 1, "invented": 2})
+    model = ScriptedModel(*UNTIL_SCRIPT, draft())
+    await work(model)
+    plan = await read(api, id)
+    assert plan["is_exploration"] is True
+    assert [item["text"] for item in plan["materials"]] == [COMMENT]
+    assert "make up 2 topics" in model.prompts[0]
+
+
+async def test_an_approved_topic_is_left_out_of_the_next_plan(api, library):
+    id = await start(api)
+    await work(ScriptedModel(*UNTIL_SCRIPT, draft()))
+    await decide(api, id, "approve")
+    await start(api)
+    model = ScriptedModel(*UNTIL_SCRIPT, draft())
+    await work(model)
+    assert DROP_SETS in model.prompts[0]
+
+
+async def test_a_topic_that_waits_for_a_person_is_left_out_too(api, library):
+    await start(api)
+    await work(ScriptedModel(*UNTIL_SCRIPT, draft()))
+    await start(api)
+    model = ScriptedModel(*UNTIL_SCRIPT, draft())
+    await work(model)
+    assert DROP_SETS in model.prompts[0]
+
+
+async def test_saving_a_plan_twice_makes_one_content(session, library):
+    run = await runs.start_plan_loop(session, PlanSettings().model_dump(mode="json"))
+    await session.commit()
+    given = SavePlanInput(
+        format_id=library.format_id,
+        topic=judged(DROP_SETS, True),
+        script=[],
+        labels={},
+        is_exploration=False,
+    )
+    context = StepContext(run.id, uuid.uuid4(), client(ScriptedModel()))
+    # As when the worker dies after saving, and the step is done once more.
+    first, second = await save_plan(given, context), await save_plan(given, context)
+    assert first == second
+    assert len(list(await session.scalars(select(PlanRow)))) == 1
+
+
+# What the API refuses
+
+
+async def test_sending_back_a_script_needs_a_reason(api, library):
+    id = await start(api)
+    await work(ScriptedModel(*UNTIL_SCRIPT, draft()))
+    for action in ("revise", "another"):
+        refused = await decide(api, id, action, "  ")
+        assert refused.status_code == 422
+        assert "이유를 적어 주세요" in refused.text
+
+
+async def test_a_plan_is_decided_once_and_only_as_a_plan(api, library):
+    id = await start(api)
+    await work(ScriptedModel(*UNTIL_SCRIPT, draft()))
+    step_id = (await read(api, id))["steps"][-1]["id"]
+    as_run = await api.post(f"/runs/{id}/decision", json={"step_id": step_id, "approved": True})
+    assert as_run.status_code == 409
+    assert (await api.post(f"/runs/{id}/go", json={"step": None})).status_code == 409
+    assert (await decide(api, id, "approve")).status_code == 202
+    assert (await decide(api, id, "approve")).status_code == 409
+
+
+async def test_wrong_settings_are_refused(api):
+    for wrong in ({"explore_every": 0}, {"search_counts": {"study": 0}}, {"unknown": 1}):
+        assert (await api.post("/plans", json=wrong)).status_code == 422
+
+
+async def test_a_content_from_a_plan_cannot_be_deleted_or_produced(api, library):
+    id = await start(api)
+    await work(ScriptedModel(*UNTIL_SCRIPT, draft()))
+    await decide(api, id, "approve")
+    await work(ScriptedModel())
+    content_id = (await read(api, id))["content_id"]
+    assert (await api.delete(f"/contents/{content_id}")).status_code == 409
+    assert (await api.post(f"/contents/{content_id}/runs")).status_code == 409
+
+
+async def test_plan_loops_are_not_in_the_history_of_videos(api, library):
+    id = await start(api)
+    assert (await api.get("/runs")).json() == []
+    assert (await api.get(f"/plans/{uuid.uuid4()}")).status_code == 404
+    assert (await api.post(f"/runs/{id}/cancel")).status_code == 202
+
+
+# Materials
+
+
+async def test_every_fifth_plan_explores(session):
+    answers = []
+    for _ in range(10):
+        run = await runs.start_plan_loop(session, PlanSettings().model_dump(mode="json"))
+        await session.commit()
+        answers.append(await materials.has_to_explore(session, run.id, every=5))
+    assert answers == [False] * 4 + [True] + [False] * 4 + [True]
+
+
+async def test_proven_materials_come_from_hits(session, library):
+    drawn = await materials.draw_proven(session, PlanSettings())
+    assert sorted(material.text for material in drawn) == sorted(FACTS)
+    assert await materials.draw_proven(session, PlanSettings(hit_times=20)) == []
+
+
+# Topics
+
+
+def judged(name: str, *answers: bool) -> JudgedTopic:
+    return JudgedTopic(
+        topic=name,
+        materials=[],
+        answers=[
+            # The first question is the one that rules a topic out.
+            Answer(question=str(index), required=index == 0, yes=yes, reason="")
+            for index, yes in enumerate(answers)
+        ],
+    )
+
+
+def test_topics_are_ranked_by_their_points():
+    ruled_out = judged("ruled out", False, True, True)
+    one, two = judged("one", True, True, False), judged("two", True, True, True)
+    ranked = topics.rank([one, ruled_out, two])
+    assert [topic.topic for topic in ranked] == ["two", "one"]
+
+
+def test_the_closest_topic_is_used_when_all_are_ruled_out():
+    ranked = topics.rank([judged("far", False, False, False), judged("close", False, True, True)])
+    assert [topic.topic for topic in ranked] == ["close"]
+
+
+# The checks of a script
+
+STUDY, OTHER = uuid.uuid4(), uuid.uuid4()
+
+
+def evidence(number: int, text: str, source_id: uuid.UUID = STUDY) -> Evidence:
+    return Evidence(
+        number=number,
+        search="study",
+        text=text,
+        source_id=source_id,
+        source_kind="video",
+        source_title="",
+        source_url="",
+    )
+
+
+EVIDENCE = [evidence(number, text) for number, text in enumerate(FACTS, start=1)]
+EVIDENCE.append(evidence(4, "Another study had 40 men.", OTHER))
+
+
+def problem_with(missing: str | None = None, **changes):
+    lines = {slot: line for slot, line in (LINES | changes).items() if line}
+    return script.check(
+        COMPARISON,
+        [Line(slot=slot, text=text, evidence=used) for slot, (text, used) in lines.items()],
+        EVIDENCE,
+        missing,
+    )
+
+
+def test_a_good_script_has_no_problem():
+    assert problem_with() is None
+
+
+def test_a_script_without_a_result_gives_up_its_topic():
+    problem = problem_with("양쪽 숫자가 없음", result=None)
+    assert not problem.can_be_fixed
+    assert problem.message == "양쪽 숫자가 없음"
+
+
+@pytest.mark.parametrize(
+    "changes, message",
+    [
+        ({"hook": ("드롭 세트가 이겼다", [3])}, "Korean"),
+        ({"result": ("Plus 5 and plus 10.", [])}, "no evidence"),
+        ({"result": ("Plus 5 and plus 40.", [3])}, "says 40"),
+        ({"setup": ("40 men.", [4])}, "same source"),
+    ],
+)
+def test_what_can_be_fixed_is_named(changes, message):
+    problem = problem_with(**changes)
+    assert problem.can_be_fixed
+    assert message in problem.message
+
+
+def test_numbers_may_be_rounded():
+    assert problem_with(result=("Plus 5 against plus 10.4.", [3])) is None
+
+
+async def test_a_run_is_exactly_one_kind(session):
+    session.add(RunRow(id=uuid.uuid4()))
+    with pytest.raises(IntegrityError, match="runs_kind"):
+        await session.flush()
+    await session.rollback()

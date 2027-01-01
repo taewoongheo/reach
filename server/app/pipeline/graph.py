@@ -12,10 +12,10 @@ Everything that costs money comes after a person has approved the plan.
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.runtime import Runtime
 
-from app.pipeline.state import PipelineContext, PipelineState, StepName
-from app.pipeline.steps import STEPS, perform
+from app.pipeline.state import PipelineState
+from app.pipeline.step import RunContext, node_of
+from app.pipeline.steps import STEPS
 
 # After this many tries the plan goes to a person with the rules it still breaks.
 MAX_WRITES = 3
@@ -23,9 +23,9 @@ MAX_WRITES = 3
 
 def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStateGraph:
     """Without a checkpointer the graph can be looked at, but it can't wait for a person."""
-    graph = StateGraph(PipelineState, context_schema=PipelineContext)
+    graph = StateGraph(PipelineState, context_schema=RunContext)
     for name in STEPS:
-        graph.add_node(name, node_of(name))
+        graph.add_node(name, node_of(STEPS, name))
 
     graph.add_edge(START, "suggest_stuck_points")
     graph.add_edge("suggest_stuck_points", "write_plan")
@@ -38,13 +38,6 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
     graph.add_edge("assemble_video", "render_video")
     graph.add_edge("render_video", END)
     return graph.compile(checkpointer=checkpointer)
-
-
-def node_of(name: StepName):
-    async def node(state: PipelineState, runtime: Runtime[PipelineContext]) -> PipelineState:
-        return await perform(name, state, runtime.context)
-
-    return node
 
 
 def after_check(state: PipelineState) -> str:

@@ -58,12 +58,31 @@ async def records(session: AsyncSession, runs: list[RunRow]) -> list[RunRecord]:
 
 async def details(session: AsyncSession, runs: list[RunRow]) -> list[RunDetail]:
     """Everything about many runs, with the same few queries however many there are."""
-    step_ids = [step.id for run in runs for step in run.steps]
-    model_use = await load_model_use(session, RunStepRow.id, step_ids)
     run_ids = [run.id for run in runs]
+    every_step = [step for run in runs for step in run.steps]
+    steps = {step.id: step for step in await step_views(session, every_step)}
     scenes = await load_scenes(session, run_ids)
     renders = await load_renders(session, run_ids)
-    return [detail(run, model_use, scenes[run.id], renders[run.id]) for run in runs]
+    return [
+        detail(run, [steps[step.id] for step in run.steps], scenes[run.id], renders[run.id])
+        for run in runs
+    ]
+
+
+async def step_views(session: AsyncSession, steps: list[RunStepRow]) -> list[StepView]:
+    model_use = await load_model_use(session, RunStepRow.id, [step.id for step in steps])
+    return [
+        StepView(
+            id=step.id,
+            name=step.name,
+            status=step.status,
+            error=step.error,
+            started_at=step.started_at,
+            finished_at=step.finished_at,
+            model_use=model_use[step.id],
+        )
+        for step in steps
+    ]
 
 
 async def experiments(session: AsyncSession, runs: list[RunRow]) -> list[Experiment]:
@@ -77,11 +96,11 @@ async def experiments(session: AsyncSession, runs: list[RunRow]) -> list[Experim
 
 def detail(
     run: RunRow,
-    model_use: dict[uuid.UUID, ModelUse],
+    steps: list[StepView],
     scenes: list[SceneView],
     renders: list[RenderSummary],
 ) -> RunDetail:
-    """`scenes` and `renders` are the ones of this run, the renders newest first."""
+    """The steps, scenes and renders are the ones of this run, the renders newest first."""
     results = latest_results(run.steps)
     return RunDetail(
         **summary(run).model_dump(),
@@ -89,18 +108,7 @@ def detail(
         only_step=run.only_step,
         stop_after=run.stop_after,
         posts=run.content.posts if run.content else [],
-        steps=[
-            StepView(
-                id=step.id,
-                name=step.name,
-                status=step.status,
-                error=step.error,
-                started_at=step.started_at,
-                finished_at=step.finished_at,
-                model_use=model_use[step.id],
-            )
-            for step in run.steps
-        ],
+        steps=steps,
         stuck_points=results.get("stuck_points", []),
         chosen=results.get("chosen"),
         plan=results.get("plan"),
