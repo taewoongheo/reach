@@ -10,7 +10,8 @@ import type { StepView } from "./queries";
 export function StepDuration({ step }: { step: StepView }) {
   const now = useNow(step.status === "running");
   // The time a person took to decide says nothing about the step.
-  if (step.status === "waiting" || step.name === "approve_plan") return null;
+  if (step.status === "waiting" || step.name.startsWith("approve_"))
+    return null;
   const end = step.finished_at ? Date.parse(step.finished_at) : now;
   return <>{formatDuration(Math.max(0, end - Date.parse(step.started_at)))}</>;
 }

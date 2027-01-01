@@ -231,6 +231,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/plans/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Options */
+        get: operations["read_options_plans_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Plan Loops
+         * @description The newest first.
+         */
+        get: operations["list_plan_loops_plans_get"];
+        put?: never;
+        /** Create Plan Loop */
+        post: operations["create_plan_loop_plans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Plan Loop */
+        get: operations["read_plan_loop_plans__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide On Script */
+        post: operations["decide_on_script_plans__id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/videos/{id}": {
         parameters: {
             query?: never;
@@ -564,6 +636,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Answer */
+        Answer: {
+            /** Question */
+            question: string;
+            /** Required */
+            required: boolean;
+            /** Yes */
+            yes: boolean;
+            /** Reason */
+            reason: string;
+        };
         /** AssetView */
         AssetView: {
             /**
@@ -724,8 +807,12 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Title */
+            title: string;
             /** Exercise */
-            exercise: string;
+            exercise: string | null;
+            /** Plan Run Id */
+            plan_run_id: string | null;
             /** Scheduled On */
             scheduled_on: string | null;
             /** Published On */
@@ -774,6 +861,34 @@ export interface components {
             chosen: number;
             /** Feedback */
             feedback?: string | null;
+        };
+        /**
+         * Evidence
+         * @description A text that was found for the script, and where it is from.
+         */
+        Evidence: {
+            /** Number */
+            number: number;
+            /** Search */
+            search: string;
+            /** Text */
+            text: string;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /**
+             * Source Kind
+             * @enum {string}
+             */
+            source_kind: "video" | "slides" | "article" | "paper";
+            /** Source Title */
+            source_title: string;
+            /** Source Url */
+            source_url: string;
+            /** Whole Text */
+            whole_text?: string | null;
         };
         /** Experiment */
         Experiment: {
@@ -836,6 +951,27 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * ExplorationMix
+         * @description What a run that explores begins with.
+         */
+        ExplorationMix: {
+            /**
+             * Facts
+             * @default 10
+             */
+            facts: number;
+            /**
+             * Comments
+             * @default 10
+             */
+            comments: number;
+            /**
+             * Invented
+             * @default 10
+             */
+            invented: number;
+        };
         /** Failed */
         Failed: {
             /**
@@ -857,6 +993,23 @@ export interface components {
             type: "finished";
             /** Changed */
             changed: boolean;
+        };
+        /** Format */
+        Format: {
+            /** Name */
+            name: string;
+            /** Topic Shape */
+            topic_shape: string;
+            /** Style */
+            style: string;
+            /** Slots */
+            slots: components["schemas"]["Slot"][];
+            /** Searches */
+            searches: components["schemas"]["Search"][];
+            /** Questions */
+            questions: components["schemas"]["Question"][];
+            /** Labels */
+            labels: components["schemas"]["Label"][];
         };
         /** Frame */
         Frame: {
@@ -991,6 +1144,15 @@ export interface components {
             /** Fit */
             fit?: ("cover" | "contain") | null;
         };
+        /** JudgedTopic */
+        JudgedTopic: {
+            /** Topic */
+            topic: string;
+            /** Materials */
+            materials: number[];
+            /** Answers */
+            answers: components["schemas"]["Answer"][];
+        };
         /** LLMCallView */
         LLMCallView: {
             /**
@@ -1020,6 +1182,39 @@ export interface components {
             cost_usd: number;
             /** Duration Ms */
             duration_ms: number;
+        };
+        /**
+         * Label
+         * @description A choice that was made in the script, kept to compare the results later.
+         */
+        Label: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /** Options */
+            options: string[];
+        };
+        /** Line */
+        Line: {
+            /** Slot */
+            slot: string;
+            /** Text */
+            text: string;
+            /** Evidence */
+            evidence: number[];
+        };
+        /**
+         * Material
+         * @description Something a topic can come from.
+         */
+        Material: {
+            /** Number */
+            number: number;
+            /** Text */
+            text: string;
+            /** About */
+            about?: string | null;
         };
         /** Message */
         Message: {
@@ -1127,6 +1322,158 @@ export interface components {
             /** Scenes */
             scenes: components["schemas"]["Scene"][];
         };
+        /** PlanDecision */
+        PlanDecision: {
+            /**
+             * Step Id
+             * Format: uuid
+             */
+            step_id: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "approve" | "revise" | "another";
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
+         * PlanOptions
+         * @description What a person can change before a plan loop starts.
+         */
+        PlanOptions: {
+            defaults: components["schemas"]["PlanSettings"];
+            format: components["schemas"]["Format"];
+        };
+        /** PlanRun */
+        PlanRun: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "waiting" | "paused" | "succeeded" | "failed" | "cancelled";
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Topic */
+            topic: string | null;
+            /** Is Exploration */
+            is_exploration: boolean | null;
+        };
+        /**
+         * PlanRunDetail
+         * @description Everything the steps gave so far. What a later step replaced is in the log of that step.
+         */
+        PlanRunDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "waiting" | "paused" | "succeeded" | "failed" | "cancelled";
+            /** Error */
+            error: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Topic */
+            topic: string | null;
+            /** Is Exploration */
+            is_exploration: boolean | null;
+            settings: components["schemas"]["PlanSettings"];
+            /** Steps */
+            steps: components["schemas"]["StepView"][];
+            format: components["schemas"]["Format"] | null;
+            /** Materials */
+            materials: components["schemas"]["Material"][];
+            /** Judged */
+            judged: components["schemas"]["JudgedTopic"][];
+            /** Tried */
+            tried: string[];
+            /** Queries */
+            queries: {
+                [key: string]: string;
+            };
+            /** Evidence */
+            evidence: components["schemas"]["Evidence"][];
+            /** Script */
+            script: components["schemas"]["Line"][];
+            /** Labels */
+            labels: {
+                [key: string]: string;
+            };
+            problem: components["schemas"]["Problem"] | null;
+            /** Content Id */
+            content_id: string | null;
+        };
+        /** PlanSettings */
+        PlanSettings: {
+            /**
+             * Explore Every
+             * @default 5
+             */
+            explore_every: number;
+            /**
+             * Hit Times
+             * @default 2
+             */
+            hit_times: number;
+            /**
+             * Reaction Times
+             * @default 1.5
+             */
+            reaction_times: number;
+            /**
+             * Material Count
+             * @default 30
+             */
+            material_count: number;
+            /**
+             * @default {
+             *       "facts": 10,
+             *       "comments": 10,
+             *       "invented": 10
+             *     }
+             */
+            exploration: components["schemas"]["ExplorationMix"];
+            /**
+             * Skip Recent
+             * @default 10
+             */
+            skip_recent: number;
+            /**
+             * Search Method
+             * @default embedding
+             * @enum {string}
+             */
+            search_method: "embedding" | "hybrid" | "rerank";
+            /**
+             * Search Counts
+             * @default {}
+             */
+            search_counts: {
+                [key: string]: number;
+            };
+        };
         /** Post */
         Post: {
             /**
@@ -1191,6 +1538,26 @@ export interface components {
             platform: "tiktok" | "youtube" | "instagram";
             /** Url */
             url: string;
+        };
+        /**
+         * Problem
+         * @description Why a script can't be used.
+         */
+        Problem: {
+            /** Can Be Fixed */
+            can_be_fixed: boolean;
+            /** Message */
+            message: string;
+        };
+        /**
+         * Question
+         * @description What to ask about a topic, to be answered with yes or no. Yes is always the good answer.
+         */
+        Question: {
+            /** Text */
+            text: string;
+            /** Required */
+            required: boolean;
         };
         /** RenderSummary */
         RenderSummary: {
@@ -1426,6 +1793,42 @@ export interface components {
             /** Cost Usd */
             cost_usd: number;
         };
+        /**
+         * Search
+         * @description One query, and the slots that are filled with what it finds.
+         */
+        Search: {
+            /** Name */
+            name: string;
+            /** Wanted */
+            wanted: string;
+            /** Example */
+            example: string;
+            /** Slots */
+            slots: string[];
+            /**
+             * Library
+             * @enum {string}
+             */
+            library: "facts" | "comments" | "hooks";
+            /** Count */
+            count: number;
+            /**
+             * Same Format
+             * @default false
+             */
+            same_format: boolean;
+            /**
+             * Hits Only
+             * @default false
+             */
+            hits_only: boolean;
+            /**
+             * One Source
+             * @default false
+             */
+            one_source: boolean;
+        };
         /** Shadow */
         Shadow: {
             /**
@@ -1624,6 +2027,33 @@ export interface components {
             elements?: (components["schemas"]["TextElement"] | components["schemas"]["ImageElement"] | components["schemas"]["ShapeElement"])[];
             /** Slides */
             slides: components["schemas"]["Slide"][];
+        };
+        /**
+         * Slot
+         * @description One part of the script, in the order in which it is said.
+         */
+        Slot: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /** Job */
+            job: string;
+            /**
+             * Examples
+             * @default []
+             */
+            examples: string[];
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+            /**
+             * Is Fact
+             * @default false
+             */
+            is_fact: boolean;
         };
         /** SpokenLine */
         SpokenLine: {
@@ -2532,6 +2962,156 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Experiment"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_options_plans_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOptions"];
+                };
+            };
+        };
+    };
+    list_plan_loops_plans_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRun"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_plan_loop_plans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_plan_loop_plans__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanRunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_on_script_plans__id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

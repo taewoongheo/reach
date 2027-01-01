@@ -41,7 +41,7 @@ export function ContentChip({
         isDragging && "z-10 cursor-grabbing shadow-lg",
       )}
     >
-      <span className="block truncate font-medium">{content.exercise}</span>
+      <span className="block truncate font-medium">{content.title}</span>
       <span className="block truncate opacity-70">{describe(content)}</span>
     </button>
   );
@@ -54,5 +54,6 @@ function describe(content: Content) {
     return `조회 ${formatNumber(views.reduce((sum, count) => sum + count))}`;
   }
   const latestRun = content.runs.at(0);
-  return latestRun ? RUN_STATUS_LABELS[latestRun.status] : "기획 전";
+  if (latestRun) return RUN_STATUS_LABELS[latestRun.status];
+  return content.plan_run_id ? "기획 승인함" : "기획 전";
 }

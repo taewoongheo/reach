@@ -33,6 +33,17 @@ const STEP_LABELS: Record<string, string> = {
   assemble_video: "편집본 조립",
   render_video: "영상 만들기",
   publish: "게시",
+  pick_format: "포맷 정하기",
+  draw_materials: "재료 꺼내기",
+  propose_topics: "주제로 바꾸기",
+  judge_topics: "주제 거르기",
+  pick_topic: "주제 고르기",
+  write_queries: "query 쓰기",
+  find_evidence: "자료 찾기",
+  write_script: "대본 쓰기",
+  check_script: "대본 검사",
+  approve_script: "사람 승인",
+  save_plan: "콘텐츠로 저장",
 };
 
 /** A step that is new on the server still shows up, under its own name. */

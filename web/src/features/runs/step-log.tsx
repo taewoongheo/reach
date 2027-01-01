@@ -33,7 +33,7 @@ export function StepLog({
   );
 }
 
-function Execution({ runId, step }: { runId: string; step: StepView }) {
+export function Execution({ runId, step }: { runId: string; step: StepView }) {
   const { data: detail, error } = useStepDetail(runId, step);
   return (
     <li className="space-y-2.5 py-3">
