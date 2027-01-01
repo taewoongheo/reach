@@ -1,6 +1,7 @@
 """From an empty page to an approved script, with a model that only pretends."""
 
 import uuid
+from collections.abc import Sequence
 
 import pytest
 from sqlalchemy import select
@@ -386,12 +387,12 @@ EVIDENCE.append(evidence(4, "Another study had 40 men.", OTHER))
 EVIDENCE.append(evidence(5, "I got 5 and then 10.", OTHER, search="taunt"))
 
 
-def problem_with(missing: str | None = None, **changes):
+def problem_with(missing: str | None = None, found: Sequence[Evidence] = EVIDENCE, **changes):
     lines = {slot: line for slot, line in (LINES | changes).items() if line}
     return script.check(
         COMPARISON,
         [Line(slot=slot, text=text, evidence=used) for slot, (text, used) in lines.items()],
-        EVIDENCE,
+        found,
         missing,
     )
 
@@ -417,6 +418,9 @@ def test_a_script_without_a_result_gives_up_its_topic():
         ({"result": ("Plus 5 and plus 10.", [5])}, "found for it"),
         ({"result": ("Plus 5 and plus 10.", [3, 99])}, "does not exist: [99]"),
         ({"result": ("Plus 5, plus 10. 4 times the growth.", [3])}, "says 4"),
+        # The source has a 5.1, but as a percentage.
+        ({"result": ("Plus 5, plus 10. 5 times the growth.", [3])}, "says 5"),
+        ({"result": ("Plus 1, plus 5. 9 times the growth.", [3])}, "says 9"),
     ],
 )
 def test_what_can_be_fixed_is_named(changes, message):
@@ -429,9 +433,17 @@ def test_numbers_may_be_rounded():
     assert problem_with(result=("Plus 5 against plus 10.4.", [3])) is None
 
 
-def test_how_many_times_more_follows_from_both_numbers():
-    line = "Plus 5.1 against plus 10.4. That's 2.04 times the growth."
-    assert problem_with(result=(line, [3])) is None
+@pytest.mark.parametrize(
+    "line, source",
+    [
+        ("Plus 5.1 against plus 10.4. That's 2.04 times the growth.", "5.1% and 10.4%"),
+        ("1.4 times the growth.", "It grew 1.4-fold."),
+        ("They trained 3 times a week.", "3 days a week"),
+    ],
+)
+def test_how_many_times_more_follows_from_both_numbers_or_the_source(line, source):
+    found = [*EVIDENCE[:2], evidence(3, source)]
+    assert problem_with(found=found, result=(line, [3]), sides=None) is None
 
 
 def test_every_part_is_one_line():

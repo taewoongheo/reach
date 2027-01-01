@@ -12,7 +12,7 @@ from app.formats import store as formats
 from app.formats.comparison import COMPARISON
 from app.formats.schema import Format
 from app.process import Completed
-from app.references import embeddings, monid, reader, search, store, tiktok
+from app.references import collect, embeddings, monid, reader, search, store, tiktok
 from app.references.lock import AlreadyRunning, only_one
 from app.references.papers import parse_papers
 from app.references.performance import performances
@@ -99,6 +99,24 @@ async def test_slides_have_nothing_that_is_said(monkeypatch, tmp_path, item):
     monkeypatch.setattr(settings, "data_dir", tmp_path)
     post = tiktok._post(item, monid.Answer({}, MEASURED))
     assert await tiktok.read_transcript(post) == ""
+
+
+async def test_slides_do_not_keep_the_posts_after_them_from_being_saved(
+    session, monkeypatch, tmp_path
+):
+    async def answer(*_, **__) -> monid.Answer:
+        return monid.Answer({"items": [slides(), slides(id="2", video=None), video]}, MEASURED)
+
+    video = {key: value for key, value in slides(id="3", video={}).items() if key != "imagePost"}
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    monkeypatch.setattr(monid, "ask", answer)
+    await collect.collect_account("lifter", pages=1)
+    saved = await session.execute(select(SourceRow.kind, SourceRow.url).order_by(SourceRow.url))
+    assert [(kind, url[-1]) for kind, url in saved] == [
+        ("slides", "1"),
+        ("slides", "2"),
+        ("video", "3"),
+    ]
 
 
 async def test_subtitles_that_come_later_are_read(session):

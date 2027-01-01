@@ -19,9 +19,9 @@ NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 HANGUL = re.compile("[\u3131-\u318e\uac00-\ud7a3]")
 # How far a number in the script may be from the one in its source.
 ROUNDING = 0.5
-# "1.4 times the growth" is rarely in a source. It follows from two numbers in the same line, and
-# may be this share away from what they give.
-TIMES = re.compile(r" times\b|x\b")
+# What comes after a number that compares, as in "1.4 times the growth", but not "3 times a week".
+TIMES = re.compile(r"(?: times|x|[- ]fold)\b(?! (?:a|per|each|every)\b)")
+# Such a number may be this share away from the right one.
 TIMES_ROUNDING = 0.1
 
 
@@ -124,23 +124,22 @@ def _facts_without_evidence(
             yield f"{slot.name} states a fact but names no evidence that was found for it."
             continue
         texts = (item.text for item in evidence if sources.get(item.number) in used)
-        known = _numbers_in(" ".join(texts))
-        for number in _unfounded_numbers(line.text, known):
+        for number in _unfounded_numbers(line.text, " ".join(texts)):
             yield f"{slot.name} says {number:g}, but its source does not have that number."
 
 
-def _unfounded_numbers(text: str, known: Sequence[float]) -> Iterator[float]:
-    said = _numbers_in(text)
-    ratios = [one / other for one, other in permutations(said, 2) if other]
-    for match in NUMBER.finditer(text):
-        number = _value(match[0])
+def _unfounded_numbers(text: str, source: str) -> Iterator[float]:
+    said, said_times = _numbers_in(text)
+    known, known_times = _numbers_in(source)
+    for number in said:
         # "Plus 10" is fine for 9.6 or 10.4.
-        if any(abs(number - other) <= ROUNDING for other in known):
-            continue
-        is_ratio = TIMES.match(text, match.end())
-        if is_ratio and any(abs(number - ratio) <= TIMES_ROUNDING * ratio for ratio in ratios):
-            continue
-        yield number
+        if all(abs(number - other) > ROUNDING for other in known):
+            yield number
+    # The source may not say "1.4 times" itself. Then it follows from two numbers in the same line.
+    ratios = [one / other for one, other in permutations(said, 2) if other]
+    for number in said_times:
+        if all(abs(number - other) > TIMES_ROUNDING * other for other in [*known_times, *ratios]):
+            yield number
 
 
 def _mixed_sources(
@@ -154,12 +153,13 @@ def _mixed_sources(
             yield f"{', '.join(search.slots)} must all come from one and the same source."
 
 
-def _numbers_in(text: str) -> list[float]:
-    return [_value(number) for number in NUMBER.findall(text)]
-
-
-def _value(number: str) -> float:
-    return float(number.replace(",", ""))
+def _numbers_in(text: str) -> tuple[list[float], list[float]]:
+    """The numbers that were measured or counted, and those that say how many times more."""
+    counted, times = [], []
+    for match in NUMBER.finditer(text):
+        numbers = times if TIMES.match(text, match.end()) else counted
+        numbers.append(float(match[0].replace(",", "")))
+    return counted, times
 
 
 def _draft_of(format: Format) -> type[Draft]:
