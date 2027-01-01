@@ -2,6 +2,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any, Literal
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -13,12 +14,19 @@ AssetKind = Literal["image", "video", "audio"]
 GenerationStatus = Literal["running", "succeeded", "failed", "cancelled"]
 RenderStatus = Literal["queued", "running", "succeeded", "failed", "cancelled"]
 StepStatus = Literal["running", "waiting", "succeeded", "failed", "cancelled"]
+SourceKind = Literal["video", "slides", "article", "paper"]
+
+# How many numbers the embedding model turns a text into. Another model may need another size.
+EMBEDDING_SIZE = 384
 
 
 class Base(DeclarativeBase):
     type_annotation_map = {
         datetime: DateTime(timezone=True),
         dict[str, Any]: JSONB,
+        dict[str, str]: JSONB,
+        list[str]: JSONB,
+        list[dict[str, Any]]: JSONB,
         JobStatus: String(20),
         RunStatus: String(20),
         Platform: String(20),
@@ -26,6 +34,7 @@ class Base(DeclarativeBase):
         GenerationStatus: String(20),
         RenderStatus: String(20),
         StepStatus: String(20),
+        SourceKind: String(20),
     }
 
 
@@ -65,7 +74,8 @@ class ContentRow(Base):
     __tablename__ = "contents"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    exercise: Mapped[str]
+    # Empty when the content began with an approved plan, which has a topic instead.
+    exercise: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     # A day without a time, so it is the same day in every time zone.
     scheduled_on: Mapped[date | None]
@@ -74,6 +84,17 @@ class ContentRow(Base):
         lazy="raise", back_populates="content", order_by="RunRow.created_at.desc()"
     )
     posts: Mapped[list["PostRow"]] = relationship(lazy="raise", order_by="PostRow.created_at")
+    plan: Mapped["PlanRow | None"] = relationship(lazy="raise", back_populates="content")
+
+    @property
+    def title(self) -> str:
+        """What people call it: its exercise, or the topic of its plan."""
+        return self.exercise or (self.plan.topic if self.plan else "")
+
+    @property
+    def plan_run_id(self) -> uuid.UUID | None:
+        """The plan loop it came from."""
+        return self.plan.run_id if self.plan else None
 
     @property
     def published_on(self) -> date | None:
@@ -104,7 +125,7 @@ class PostRow(Base):
 
 
 class RunRow(Base):
-    """One pass of a content through the pipeline, or an experiment with a single step.
+    """One pass of a content through the pipeline, an experiment with one step, or a plan loop.
 
     "waiting" means a person has to decide, and "paused" that it got as far as it was told to go.
     """
@@ -113,10 +134,9 @@ class RunRow(Base):
     __table_args__ = (
         # The order of the history page. The id decides between runs of the same moment.
         Index("ix_runs_created_at_id", "created_at", "id"),
-        CheckConstraint(
-            "(content_id IS NULL) = (only_step IS NOT NULL AND input IS NOT NULL)",
-            name="runs_content_or_experiment",
-        ),
+        # A content, an experiment, or the settings of a plan loop: a run has exactly one of them.
+        CheckConstraint("num_nonnulls(content_id, only_step, settings) = 1", name="runs_kind"),
+        CheckConstraint("(only_step IS NULL) = (input IS NULL)", name="runs_experiment"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -124,6 +144,8 @@ class RunRow(Base):
     # An experiment has no content, but the step it runs and the state it gives to that step.
     only_step: Mapped[str | None]
     input: Mapped[dict[str, Any] | None]
+    # The plan loop looks for a topic by itself. These are the values it was told to work with.
+    settings: Mapped[dict[str, Any] | None]
     # The step after which the run pauses.
     stop_after: Mapped[str | None]
     # The job that is doing the work now, or did it last.
@@ -139,10 +161,11 @@ class RunRow(Base):
 
     @property
     def exercise(self) -> str:
-        """Empty for an experiment with a step that doesn't need to know it."""
+        """Empty for a plan loop, and for an experiment with a step that doesn't need to know it."""
         if self.content:
             return self.content.exercise
-        return self.input.get("exercise") or self.input.get("plan", {}).get("exercise", "")
+        given = self.input or {}
+        return given.get("exercise") or given.get("plan", {}).get("exercise", "")
 
 
 class RunStepRow(Base):
@@ -263,3 +286,109 @@ class LLMCallRow(Base):
     cost_usd: Mapped[float] = mapped_column(default=0.0)
     duration_ms: Mapped[int]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class FormatRow(Base):
+    """A kind of video that is made again and again: what it says, and where each part comes from.
+
+    The JSON follows the models in `formats/schema.py`. A format is always read as a whole.
+    """
+
+    __tablename__ = "formats"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(unique=True)
+    topic_shape: Mapped[str]
+    style: Mapped[str]
+    slots: Mapped[list[dict[str, Any]]]
+    searches: Mapped[list[dict[str, Any]]]
+    questions: Mapped[list[dict[str, Any]]]
+    labels: Mapped[list[dict[str, Any]]]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class SourceRow(Base):
+    """Something other people published: a video, slides, an article, or a paper.
+
+    A paper has no account, hook or numbers, so those stay empty.
+    """
+
+    __tablename__ = "sources"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    kind: Mapped[SourceKind]
+    url: Mapped[str] = mapped_column(unique=True)
+    # The title, or the caption of a video.
+    title: Mapped[str]
+    # What is said in a video, written on the slides, or the abstract of a paper.
+    text: Mapped[str]
+    posted_at: Mapped[datetime | None]
+    # Everything that was collected, for what nobody thought of yet. Large, so only on request.
+    raw: Mapped[dict[str, Any]] = mapped_column(deferred=True)
+
+    platform: Mapped[Platform | None]
+    account: Mapped[str | None] = mapped_column(index=True)
+    format_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("formats.id"))
+    hook: Mapped[str | None]
+    hook_embedding: Mapped[list[float] | None] = mapped_column(
+        Vector(EMBEDDING_SIZE), deferred=True
+    )
+    views: Mapped[int | None]
+    likes: Mapped[int | None]
+    saves: Mapped[int | None]
+    shares: Mapped[int | None]
+    comments: Mapped[int | None]
+    measured_at: Mapped[datetime | None]
+
+    # When the facts were taken out of it. Some sources have none, so counting them isn't enough.
+    read_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class FactRow(Base):
+    """One thing a source says, in a sentence that can be understood without the source."""
+
+    __tablename__ = "facts"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sources.id"), index=True)
+    text: Mapped[str]
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_SIZE), deferred=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class CommentRow(Base):
+    """What someone wrote under a source."""
+
+    __tablename__ = "comments"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sources.id"), index=True)
+    # The id on the platform, so collecting again doesn't add it twice.
+    external_id: Mapped[str] = mapped_column(unique=True)
+    text: Mapped[str]
+    likes: Mapped[int]
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_SIZE), deferred=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class PlanRow(Base):
+    """A plan a person approved. How it came about is in the steps of its run."""
+
+    __tablename__ = "plans"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    # One plan per run and per content, so a step that runs twice can't save a second one.
+    run_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("runs.id"), unique=True)
+    content_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("contents.id"), unique=True)
+    format_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("formats.id"))
+    topic: Mapped[str]
+    # The lines in order, each with the materials it was made from.
+    script: Mapped[list[dict[str, Any]]]
+    # Why this topic: the answer to each question of the format.
+    reasons: Mapped[list[dict[str, Any]]]
+    labels: Mapped[dict[str, str]]
+    is_exploration: Mapped[bool]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+    content: Mapped[ContentRow] = relationship(lazy="raise", back_populates="plan")
