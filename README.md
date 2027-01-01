@@ -7,13 +7,17 @@ AI content automation, from reference analysis to production, verification, publ
 ```
 reach/
 ├─ server/             Python 3.12 · FastAPI · LangGraph
+│  ├─ evaluations/     Saved cases for measuring the search
 │  └─ app/
 │     ├─ main.py       The API
 │     ├─ worker.py     The process that does the long work
 │     ├─ jobs/         Job queue in PostgreSQL
 │     ├─ contents/     What to publish when, where it was posted, and how it did
+│     ├─ references/   Videos, comments and studies of others: collecting, searching, comparing
+│     ├─ formats/      Kinds of video that are made again and again, described as data
+│     ├─ plan_loop/    From what others published to a topic and a script
 │     ├─ pipeline/     The steps of a video, their order, and the record of each run
-│     ├─ planning/     Prompts and rules for the script and the scenes
+│     ├─ planning/     Prompts and rules for the "10 days" series
 │     ├─ production/   The voice, the pictures, and the clips, from paid services
 │     ├─ video/        The edited video as data, its history, and rendering
 │     ├─ assistant/    Editing by talking: the tools Claude gets, and the conversation
@@ -57,6 +61,66 @@ Whatever is missing is replaced by a placeholder, except the character: with a M
 This starts PostgreSQL in Docker, applies pending migrations, and runs the API on http://localhost:8000 (interactive docs at `/docs`), the worker, and the dashboard on http://localhost:3000. The API and the worker restart when code under `server/app` changes.
 
 Settings are listed in `server/app/config.py`. Override them with environment variables or a `.env` file in the repository root.
+
+## The plan loop
+
+"기획" in the menu looks for a topic by itself and writes a script about it. Nobody types a topic.
+
+```
+pick a format → draw materials → turn them into topics → judge the topics → take the best one
+  → write queries → find evidence → write the script → check it → a person decides
+```
+
+- **Materials** are facts from videos that got at least twice the views their account usually gets. Every fifth run explores instead: videos with few views but many reactions, comments, and topics the model makes up.
+- **Evidence** comes from a vector search (pgvector) over facts, comments, and first lines. The script says which text each line was made from, and code checks that every number of a study is in its source.
+- **A format** is data: the parts of the script, what to search for each part, and the questions a topic has to pass. There is one so far, a comparison of two ways to train.
+- **The person** approves, sends the script back, or asks for another topic. An approved script becomes a content on the calendar. Its video can't be made automatically yet.
+
+It needs something to read first. Run these in `server/`, in this order:
+
+```bash
+uv run python -m app.references formats
+```
+
+```bash
+uv run python -m app.references accounts
+```
+
+```bash
+uv run python -m app.references papers
+```
+
+```bash
+uv run python -m app.references comments
+```
+
+```bash
+uv run python -m app.references read
+```
+
+`accounts` and `comments` cost money: they use [Monid](https://monid.ai), whose `monid` command must be logged in. What was paid for is kept in `data/collected/` and never asked for twice. `read` takes the facts out with a language model, and may be stopped and started again.
+
+### Measuring it
+
+```bash
+uv run python -m app.plan_loop search
+```
+
+This looks for the source of 105 saved cases with each way to search, and prints how often it is among the first k facts. On 1,800 sources with 14,000 facts:
+
+| | recall@1 | recall@10 | recall@30 | seconds |
+| --- | --- | --- | --- | --- |
+| embedding | 0.33 | 0.75 | 0.87 | 0.02 |
+| hybrid (embedding + words) | 0.34 | 0.74 | 0.84 | 0.12 |
+| hybrid + reranker | 0.41 | 0.77 | 0.86 | 0.34 |
+
+The script is written from 30 facts, and there the three are equal within the noise of 105 cases, so the simplest one is the default. What did help was asking for shorter queries: with the first prompt, recall@30 of the embedding search was 0.70.
+
+```bash
+uv run python -m app.plan_loop scripts
+```
+
+This gives a stronger model one of our scripts and one of the account the format was taken from, without saying which is which. At 50% it can only guess. At first it found the original in 79% of 28 pairs, and the reasons it gave led to the changes in the format and the prompt. After them it was 53% of 30.
 
 ## Trying the steps one at a time
 

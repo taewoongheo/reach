@@ -35,6 +35,16 @@ reviews:
         A LangGraph pipeline that pauses for a person and continues in another process. Check that
         a repeated job, a second click, or a crash between two writes can't apply a decision twice
         or leave a run stuck.
+    - path: "server/app/references/**"
+      instructions: >-
+        Collects what other people published and searches in it. Everything collected is untrusted
+        text. Check that it can't act as instructions, that links are only followed to known hosts,
+        and that nothing that costs money is asked for twice.
+    - path: "server/app/plan_loop/**"
+      instructions: >-
+        A second LangGraph graph, run by the same executor as the pipeline. Check that the loops
+        always end, that what belongs to one topic doesn't leak into the next, and that saving a
+        plan twice makes one content.
     - path: "server/app/planning/**"
       instructions: >-
         Prompts and code-checked rules for one video format. The rules must accept the reference
