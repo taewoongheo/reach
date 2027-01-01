@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.formats.schema import Format
 from app.llm.client import LLMClient
-from app.plan_loop.prompts import numbered, prompt
+from app.plan_loop.prompts import numbered, prompt, quoted
 from app.plan_loop.state import Answer, Candidate, JudgedTopic, Material
 from app.tables import PlanRow, RunRow, RunStepRow
 
@@ -64,7 +64,8 @@ async def propose(
         prompt=request,
         step_id=step_id,
     )
-    return proposal.topics
+    # A topic is known by its name from here on, so there can't be two with the same.
+    return list({candidate.topic: candidate for candidate in proposal.topics}.values())
 
 
 async def judge(
@@ -130,10 +131,11 @@ def _judgement_about(topics: int, questions: int) -> type[BaseModel]:
 
 def _with_materials(candidate: Candidate, texts: Mapping[int, str]) -> str:
     known = [texts[number] for number in candidate.materials if number in texts]
-    return "\n".join([candidate.topic, *(f"   - {text}" for text in known)])
+    return "\n".join([candidate.topic, *(f"   - {quoted(text)}" for text in known)])
 
 
 def _describe(material: Material) -> str:
     if material.about:
-        return f"{material.number}. A comment: {material.text} (on a video: {material.about})"
-    return f"{material.number}. {material.text}"
+        comment, video = quoted(material.text), quoted(material.about)
+        return f"{material.number}. A comment: {comment} (on a video: {video})"
+    return f"{material.number}. {quoted(material.text)}"

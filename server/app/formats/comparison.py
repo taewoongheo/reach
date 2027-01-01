@@ -60,6 +60,7 @@ COMPARISON = Format(
                 "of 12, dropped the weight and kept going.",
                 "One arm did pushdowns, the other did overhead extensions. Same cable, same sets.",
             ],
+            is_fact=True,
         ),
         Slot(
             name="taunt",
@@ -133,7 +134,7 @@ COMPARISON = Format(
                 "A study compared one drop set with three normal sets of pushdowns and measured "
                 "triceps growth."
             ),
-            slots=["setup", "measurement", "result"],
+            slots=["setup", "sides", "measurement", "result"],
             library="facts",
             count=30,
             one_source=True,

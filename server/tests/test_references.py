@@ -1,12 +1,19 @@
 """Collecting sources, telling how well they did, and searching in them."""
 
+import asyncio
+import json
+
+import httpx
 import pytest
 from sqlalchemy import func, select
 
+from app.config import settings
 from app.formats import store as formats
 from app.formats.comparison import COMPARISON
 from app.formats.schema import Format
-from app.references import embeddings, reader, search, store, tiktok
+from app.process import Completed
+from app.references import embeddings, monid, reader, search, store, tiktok
+from app.references.lock import AlreadyRunning, only_one
 from app.references.papers import parse_papers
 from app.references.performance import performances
 from app.references.tiktok import Comment
@@ -15,6 +22,7 @@ from tests.fakes import ScriptedModel, client
 from tests.reference_samples import (
     FACTS,
     FIRST_DAY,
+    MEASURED,
     add_account,
     add_facts,
     fill_library,
@@ -68,6 +76,114 @@ def test_a_paper_without_an_abstract_is_left_out():
     assert (paper.published_at.year, paper.published_at.month) == (2024, 3)
 
 
+@pytest.mark.parametrize(
+    "date, month",
+    [("<Month>Mar</Month>", 3), ("<Month>11</Month>", 11), ("<Season>Spring</Season>", None)],
+)
+def test_a_paper_without_a_month_has_no_date(date, month):
+    [paper] = parse_papers(ARTICLE.replace("<Month>Mar</Month>", date))
+    assert (paper.published_at and paper.published_at.month) == month
+
+
+def slides(**changes) -> dict:
+    """What TikTok says about a post with pictures instead of a video."""
+    numbers = dict.fromkeys(
+        ["playCount", "diggCount", "collectCount", "shareCount", "commentCount"], "7"
+    )
+    item = {"id": "1", "imagePost": {}, "author": {"uniqueId": "lifter"}, "desc": "Drop sets"}
+    return item | {"createTime": "1767225600", "statsV2": numbers} | changes
+
+
+@pytest.mark.parametrize("item", [slides(), slides(video=None), slides(video={})])
+async def test_slides_have_nothing_that_is_said(monkeypatch, tmp_path, item):
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    post = tiktok._post(item, monid.Answer({}, MEASURED))
+    assert await tiktok.read_transcript(post) == ""
+
+
+async def test_subtitles_that_come_later_are_read(session):
+    post = tiktok._post(slides(), monid.Answer({}, MEASURED))
+
+    async def save(transcript: str) -> SourceRow:
+        id = await store.save_post(session, post, transcript)
+        return await session.get_one(SourceRow, id, populate_existing=True)
+
+    saved = await save("")
+    saved.read_at = MEASURED
+    await session.flush()
+    assert (await save("")).read_at == MEASURED
+    mended = await save("One drop set wins.")
+    assert (mended.text, mended.read_at) == ("One drop set wins.", None)
+    mended.read_at = MEASURED
+    await session.flush()
+    for transcript in ("", "Something else."):
+        kept = await save(transcript)
+        assert (kept.text, kept.read_at) == ("One drop set wins.", MEASURED)
+
+
+# Paying
+
+
+@pytest.fixture
+def paid(monkeypatch, tmp_path) -> list[list[str]]:
+    """The commands that cost money. Each gives a link to its answer."""
+    commands = []
+
+    async def pretend(command, **_):
+        commands.append(command)
+        await asyncio.sleep(0)
+        link = {"data": {"download_link": "https://sfs.monid.ai/1"}}
+        answer = {"output": link, "createdAt": "2026-06-01T00:00:00+00:00"}
+        return Completed(exit_code=0, stdout=json.dumps(answer), stderr="")
+
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    monkeypatch.setattr(monid, "run_process", pretend)
+    return commands
+
+
+def answer_downloads(monkeypatch, *responses: httpx.Response | Exception) -> None:
+    left = list(responses)
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        response = left.pop(0)
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+    client_class = httpx.AsyncClient
+    transport = httpx.MockTransport(answer)
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **_: client_class(transport=transport))
+
+
+async def test_a_failed_download_is_not_paid_for_again(monkeypatch, paid):
+    answer = httpx.Response(200, json={"items": []})
+    answer_downloads(monkeypatch, httpx.ConnectError("gone"), httpx.Response(503), answer)
+    for _ in range(2):
+        with pytest.raises(monid.MonidError, match="paid for, but not downloaded"):
+            await monid.ask("seller", "/videos", {})
+    for _ in range(2):
+        assert (await monid.ask("seller", "/videos", {})).output == {"items": []}
+    assert len(paid) == 1
+
+
+async def test_asking_twice_at_the_same_time_is_paid_for_once(monkeypatch, paid):
+    answer_downloads(monkeypatch, httpx.Response(200, json={"items": []}))
+    await asyncio.gather(*(monid.ask("seller", "/videos", {}) for _ in range(2)))
+    assert len(paid) == 1
+
+
+async def test_a_command_runs_once_at_a_time():
+    async with only_one("read"), only_one("papers"):
+        with pytest.raises(AlreadyRunning):
+            async with only_one("read"):
+                pass
+    async with only_one("read"):
+        pass
+
+
+# Saving and reading
+
+
 async def test_the_same_comment_is_saved_once(session):
     [post] = await add_account(session, [100])
     first = Comment(id="1", text="I do three sets", likes=5)
@@ -102,6 +218,25 @@ async def test_a_source_that_could_not_be_read_is_tried_again(session):
     assert await session.scalar(select(SourceRow.read_at)) is not None
 
 
+async def test_what_gave_no_facts_can_be_read_again(session):
+    await formats.save_built_in(session)
+    await add_account(session, [100], text="One drop set wins. " * 5)
+    await session.commit()
+    nothing = {"format": None, "hook": None, "facts": []}
+    await reader.read_all(client(ScriptedModel(nothing)))
+    await reader.read_all(client(ScriptedModel(nothing | {"facts": FACTS})), empty=True)
+    await reader.read_all(client(ScriptedModel()), empty=True)
+    assert await session.scalar(select(func.count(FactRow.id))) == len(FACTS)
+
+
+async def test_reading_again_replaces_the_facts(session):
+    [video] = await add_account(session, [100])
+    await add_facts(session, video, "An old fact.")
+    await session.commit()
+    await reader.save(video.id, reader.Reading(format=None, hook=None, facts=FACTS), {})
+    assert set(await session.scalars(select(FactRow.text))) == set(FACTS)
+
+
 # Formats
 
 
@@ -117,6 +252,12 @@ def test_a_search_can_only_fill_slots_that_exist():
     wrong = COMPARISON.searches[0].model_dump() | {"slots": ["refrain"]}
     with pytest.raises(ValueError, match="refrain"):
         Format.model_validate(COMPARISON.model_dump() | {"searches": [wrong]})
+
+
+def test_a_slot_that_states_facts_needs_a_search():
+    others = [search.model_dump() for search in COMPARISON.searches[1:]]
+    with pytest.raises(ValueError, match="no search finds the facts"):
+        Format.model_validate(COMPARISON.model_dump() | {"searches": others})
 
 
 # How well a post did
@@ -163,6 +304,19 @@ async def test_the_closest_fact_comes_first(session, method):
     found = await search.find(session, query, library="facts", count=2, method=method)
     assert found[0].text == FACTS[2]
     assert len(found) == 2
+
+
+@pytest.mark.parametrize("method", ["hybrid", "rerank"])
+async def test_as_many_come_back_as_were_asked_for(session, monkeypatch, method):
+    async def keep_the_order(query, texts):
+        return [-place for place in range(len(texts))]
+
+    monkeypatch.setattr(embeddings, "score", keep_the_order)
+    [video] = await add_account(session, [100])
+    await add_facts(session, video, *(f"Drop set {number}." for number in range(search.POOL + 9)))
+    count = search.POOL + 5
+    found = await search.find(session, "drop set", library="facts", count=count, method=method)
+    assert len(found) == count
 
 
 async def test_the_reranker_has_the_last_word(session, monkeypatch):

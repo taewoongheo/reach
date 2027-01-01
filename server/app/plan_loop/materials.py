@@ -15,7 +15,7 @@ TOP_COMMENTS = 3
 
 
 async def has_to_explore(session: AsyncSession, run_id: uuid.UUID, every: int) -> bool:
-    """Every so many runs it is time to explore. The answer for a run never changes."""
+    """Every so many runs it is time to explore."""
     this_run = select(RunRow.created_at).where(RunRow.id == run_id).scalar_subquery()
     plan_loops = select(func.count()).where(
         RunRow.settings.is_not(None), RunRow.created_at <= this_run

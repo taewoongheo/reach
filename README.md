@@ -98,7 +98,7 @@ uv run python -m app.references comments
 uv run python -m app.references read
 ```
 
-`accounts` and `comments` cost money: they use [Monid](https://monid.ai), whose `monid` command must be logged in. What was paid for is kept in `data/collected/` and never asked for twice. `read` takes the facts out with a language model, and may be stopped and started again.
+`accounts` and `comments` cost money: they use [Monid](https://monid.ai), whose `monid` command must be logged in. What was paid for is kept in `data/collected/` and never asked for twice. `read` takes the facts out with a language model, and may be stopped and started again. `read --empty` also tries those again that gave nothing.
 
 ### Measuring it
 

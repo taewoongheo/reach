@@ -21,7 +21,8 @@ from app.tables import CommentRow, FactRow, SourceRow
 
 Method = Literal["embedding", "hybrid", "rerank"]
 
-# How many texts the two lists of a hybrid search, and the reranker, look at.
+# How many texts the two lists of a hybrid search, and the reranker, look at. More when more are
+# asked for.
 POOL = 150
 # In "reciprocal rank fusion" a text gets 1 / (60 + its place) from each list. The 60 is from the
 # paper that introduced it, and keeps the first place from counting much more than the second.
@@ -60,12 +61,13 @@ async def find(
     if method == "embedding":
         return await _best(session, shelf, by_meaning, count)
 
+    size = max(POOL, count)
     pool = _fuse(
-        await _best(session, shelf, by_meaning, POOL),
-        await _sharing_words(session, shelf, query),
+        await _best(session, shelf, by_meaning, size),
+        await _sharing_words(session, shelf, query, size),
     )
     if method == "rerank":
-        pool = await _rerank(query, pool[:POOL])
+        pool = await _rerank(query, pool[:size])
     return pool[:count]
 
 
@@ -106,12 +108,12 @@ async def _best(
     return [Found(*row) for row in rows]
 
 
-async def _sharing_words(session: AsyncSession, shelf: Any, query: str) -> list[Found]:
+async def _sharing_words(session: AsyncSession, shelf: Any, query: str, count: int) -> list[Found]:
     # PostgreSQL joins the words with "and", but hardly any text has all the words of a query.
     words = func.replace(func.plainto_tsquery("english", query).cast(TEXT), "&", "|").cast(TSQUERY)
     document = func.to_tsvector("english", shelf.c.text)
     rank = func.ts_rank_cd(document, words)
-    return await _best(session, shelf, rank.desc(), POOL, document.op("@@")(words))
+    return await _best(session, shelf, rank.desc(), count, document.op("@@")(words))
 
 
 def _fuse(*rankings: list[Found]) -> list[Found]:

@@ -257,7 +257,7 @@ export interface paths {
         };
         /**
          * List Plan Loops
-         * @description The newest first.
+         * @description The newest first, and behind them all older ones that still wait for a decision.
          */
         get: operations["list_plan_loops_plans_get"];
         put?: never;

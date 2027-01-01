@@ -4,7 +4,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import selectinload
 
 from app.db import SessionDep
@@ -38,11 +38,11 @@ async def create_plan_loop(body: PlanSettings, session: SessionDep) -> PlanRunDe
 async def list_plan_loops(
     session: SessionDep, limit: Annotated[int, Query(ge=1, le=100)] = 50
 ) -> list[PlanRun]:
-    """The newest first."""
-    rows = await session.scalars(
-        select(RunRow).where(RunRow.settings.is_not(None)).order_by(*NEWEST_FIRST).limit(limit)
-    )
-    return await views.summaries(session, list(rows))
+    """The newest first, and behind them all older ones that still wait for a decision."""
+    plan_loops = select(RunRow).where(RunRow.settings.is_not(None)).order_by(*NEWEST_FIRST)
+    newest = plan_loops.with_only_columns(RunRow.id).limit(limit)
+    shown = plan_loops.where(or_(RunRow.id.in_(newest), RunRow.status == "waiting"))
+    return await views.summaries(session, list(await session.scalars(shown)))
 
 
 @router.get("/{id}")

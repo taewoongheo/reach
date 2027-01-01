@@ -4,7 +4,7 @@ import uuid
 from collections.abc import Iterable
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import case, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,30 +23,43 @@ async def save_post(session: AsyncSession, post: Post, transcript: str) -> uuid.
         "comments": post.comments,
         "measured_at": post.measured_at,
     }
+    mended = {}
+    if transcript:
+        # The subtitles were out of reach the last time. With them, it has to be read once more.
+        had_none = SourceRow.text == ""
+        mended = {
+            "text": case((had_none, transcript), else_=SourceRow.text),
+            "read_at": case((had_none, None), else_=SourceRow.read_at),
+        }
     return await _save(
         session,
-        changing=numbers,
-        kind="slides" if post.is_slides else "video",
-        url=post.url,
-        title=post.caption,
-        text=transcript,
-        posted_at=post.posted_at,
-        raw=post.raw,
-        platform="tiktok",
-        account=post.account,
+        {
+            "kind": "slides" if post.is_slides else "video",
+            "url": post.url,
+            "title": post.caption,
+            "text": transcript,
+            "posted_at": post.posted_at,
+            "raw": post.raw,
+            "platform": "tiktok",
+            "account": post.account,
+            **numbers,
+        },
+        changing=numbers | mended,
     )
 
 
 async def save_paper(session: AsyncSession, paper: Paper) -> uuid.UUID:
     return await _save(
         session,
-        changing={},
-        kind="paper",
-        url=paper.url,
-        title=paper.title,
-        text=paper.abstract,
-        posted_at=paper.published_at,
-        raw={},
+        {
+            "kind": "paper",
+            "url": paper.url,
+            "title": paper.title,
+            "text": paper.abstract,
+            "posted_at": paper.published_at,
+            "raw": {},
+        },
+        changing={"posted_at": paper.published_at},
     )
 
 
@@ -77,11 +90,10 @@ async def save_comments(
     await session.flush()
 
 
-async def _save(session: AsyncSession, *, changing: dict[str, Any], **fixed: Any) -> uuid.UUID:
-    row = insert(SourceRow).values(id=uuid.uuid4(), **fixed, **changing)
-    saved = row.on_conflict_do_update(
-        index_elements=[SourceRow.url],
-        # Without anything to change there would be no row to return the id of.
-        set_=changing or {"url": row.excluded.url},
-    )
+async def _save(
+    session: AsyncSession, values: dict[str, Any], *, changing: dict[str, Any]
+) -> uuid.UUID:
+    """Add a source, or change only these values when it is there already."""
+    row = insert(SourceRow).values(id=uuid.uuid4(), **values)
+    saved = row.on_conflict_do_update(index_elements=[SourceRow.url], set_=changing)
     return (await session.scalars(saved.returning(SourceRow.id))).one()

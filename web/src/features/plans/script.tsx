@@ -10,7 +10,7 @@ export function Script({
   format: Format;
   evidence: Evidence[];
 }) {
-  const words = lines.flatMap(({ text }) => text.split(/\s+/)).length;
+  const words = lines.flatMap(({ text }) => text.match(/\S+/g) ?? []).length;
   return (
     <>
       <ol className="divide-y rounded-2xl border">

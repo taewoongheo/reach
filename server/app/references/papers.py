@@ -85,6 +85,8 @@ def _published_at(article: ElementTree.Element) -> datetime | None:
     date = article.find(".//JournalIssue/PubDate")
     if date is None or not (year := date.findtext("Year")):
         return None
-    month = date.findtext("Month", "Jan")
-    number = MONTHS.index(month) + 1 if month in MONTHS else 1
-    return datetime(int(year), number, 1, tzinfo=UTC)
+    month = date.findtext("Month", "")
+    if month in MONTHS:
+        return datetime(int(year), MONTHS.index(month) + 1, 1, tzinfo=UTC)
+    # Some journals only name a season. No date is better than a wrong one.
+    return datetime(int(year), int(month), 1, tzinfo=UTC) if month.isdecimal() else None

@@ -14,8 +14,9 @@ $slots
 - Use the evidence below, and name the numbers of what you used for each part. Copying a good line
   from it word for word is fine.
 - Every number and every claim about a result comes from the evidence. Never make one up, never
-  change one, and never turn millimeters into percent. You may round to a whole number, and say
-  how many times more one number is than the other.
+  change one, and never turn millimeters into percent. You may round to a whole number. In the
+  parts that state facts, say how many times more one number is than the other only in the line
+  that has both numbers.
 - The parts that are filled from a study all use one and the same source, and that source compares
   the two sides of this topic. Take the numbers that answer the question of the first line.
 - Papers are the last choice. Use one only when no video, slides or article has what you need.

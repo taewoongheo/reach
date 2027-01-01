@@ -45,6 +45,8 @@ async def pick_format(given: PickFormatInput, context: StepContext) -> PlanState
 class DrawMaterialsInput(StepInput):
     settings: PlanSettings
     draws: int = 0
+    # Not known before the first draw of a run.
+    is_exploration: bool | None = None
 
 
 async def draw_materials(given: DrawMaterialsInput, context: StepContext) -> PlanState:
@@ -53,9 +55,12 @@ async def draw_materials(given: DrawMaterialsInput, context: StepContext) -> Pla
             f"재료를 {MAX_DRAWS}번 뽑았지만 대본까지 쓸 수 있는 주제가 없었습니다. "
             "변수를 바꿔 새로 기획해 보세요"
         )
-    settings = given.settings
+    settings, explores = given.settings, given.is_exploration
     async with SessionLocal() as session:
-        explores = await materials.has_to_explore(session, context.run_id, settings.explore_every)
+        if explores is None:
+            explores = await materials.has_to_explore(
+                session, context.run_id, settings.explore_every
+            )
         draw = materials.draw_promising if explores else materials.draw_proven
         drawn = await draw(session, settings)
     return {
@@ -115,7 +120,11 @@ async def pick_topic(given: PickTopicInput, context: StepContext) -> PlanState:
         "topic": topic.model_dump(),
         "waiting": [other.model_dump() for other in waiting],
         "tried": [*given.tried, topic.topic],
+        "queries": {},
+        "evidence": [],
         "script": None,
+        "labels": {},
+        "missing": None,
         "problem": None,
         "feedback": None,
         "writes": 0,

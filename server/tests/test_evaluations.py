@@ -2,17 +2,19 @@
 
 import json
 import uuid
+from datetime import timedelta
 
 import pytest
 
 from app.formats import store as formats
+from app.formats.comparison import COMPARISON
 from app.llm.model import Completion, Usage
 from app.plan_loop import script_evaluation, search_evaluation
 from app.references import embeddings
 from app.references.accounts import EXAMPLE
 from app.tables import RunRow, RunStepRow
 from tests.fakes import client
-from tests.reference_samples import add_account, fill_library, pretend_to_embed
+from tests.reference_samples import FIRST_DAY, add_account, fill_library, pretend_to_embed
 
 
 class Judge:
@@ -27,12 +29,24 @@ class Judge:
         return Completion(output={"reason": "because", "better": better}, usage=Usage())
 
 
-async def add_our_script(session, text: str, problem: dict | None = None) -> None:
+async def add_our_script(session, *texts: str, problem: dict | None = None) -> None:
+    """The first text was checked. Another one was written after it, but not checked yet."""
     run = RunRow(id=uuid.uuid4(), settings={})
     session.add(run)
     await session.flush()
-    output = {"script": [{"slot": "hook", "text": text, "evidence": []}], "problem": problem}
-    session.add(RunStepRow(run_id=run.id, name="check_script", status="succeeded", output=output))
+    written = [{"script": [{"slot": "hook", "text": text, "evidence": []}]} for text in texts]
+    outputs = [("write_script", output) for output in written]
+    outputs.insert(1, ("check_script", {"problem": problem}))
+    session.add_all(
+        RunStepRow(
+            run_id=run.id,
+            name=name,
+            status="succeeded",
+            output=output,
+            started_at=FIRST_DAY + timedelta(minutes=minute),
+        )
+        for minute, (name, output) in enumerate(outputs)
+    )
     await session.commit()
 
 
@@ -42,8 +56,8 @@ async def test_the_share_counts_how_often_the_account_was_chosen(session, word, 
     [format_id] = await formats.load_all(session)
     await add_account(session, [1] * 8, account=EXAMPLE, text="Theirs.", format_id=format_id)
     for _ in range(4):
-        await add_our_script(session, "Ours.")
-    await add_our_script(session, "Never shown.", {"can_be_fixed": False, "message": ""})
+        await add_our_script(session, "Ours.", "Not checked yet, like theirs.")
+    await add_our_script(session, "Like theirs.", problem={"can_be_fixed": False, "message": ""})
 
     verdicts = await script_evaluation.measure(client(Judge(word)), count=10)
     assert [verdict.share for verdict in verdicts.values()] == [share, share]
@@ -77,3 +91,11 @@ async def test_recall_counts_the_cases_whose_source_was_found(session, monkeypat
 
     for numbers in (await search_evaluation.measure()).values():
         assert numbers["recall@1"] == numbers["recall@30"] == 0.5
+
+
+async def test_old_cases_stay_when_there_is_nothing_to_make_new_ones_from(monkeypatch, tmp_path):
+    monkeypatch.setattr(search_evaluation, "CASES", tmp_path / "cases.json")
+    search_evaluation.CASES.write_text("[1]")
+    with pytest.raises(ValueError, match="read some"):
+        await search_evaluation.write_cases(client(Judge("")), COMPARISON, videos=1, papers=1)
+    assert search_evaluation.CASES.read_text() == "[1]"

@@ -1,5 +1,6 @@
 """Reads each source once: which format it has, how it begins, and what it says."""
 
+import json
 import logging
 import uuid
 from collections.abc import Mapping
@@ -7,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import delete, exists, func, select
 
 from app.config import settings
 from app.db import SessionLocal
@@ -35,12 +36,18 @@ class Reading(BaseModel):
     facts: list[str]
 
 
-async def read_all(llm: LLMClient) -> None:
-    """Read every source that wasn't read yet. One that fails is left for the next time."""
+async def read_all(llm: LLMClient, *, empty: bool = False) -> None:
+    """Read every source that wasn't read yet. One that fails is left for the next time.
+
+    With `empty`, also read those again that gave no facts. Most of them are not about training.
+    """
     length = func.length(SourceRow.title) + func.length(SourceRow.text)
+    wanted = SourceRow.read_at.is_(None)
+    if empty:
+        wanted |= ~exists().where(FactRow.source_id == SourceRow.id)
     async with SessionLocal() as session:
         known = await formats.load_all(session)
-        query = select(SourceRow).where(SourceRow.read_at.is_(None), length >= SHORTEST_TEXT)
+        query = select(SourceRow).where(wanted, length >= SHORTEST_TEXT)
         # The most watched first, and papers last, in case the reading is stopped halfway.
         most_watched = SourceRow.views.desc().nulls_last()
         waiting = list(await session.scalars(query.order_by(most_watched)))
@@ -62,11 +69,16 @@ async def read_source(
         purpose="read_source",
         model=settings.reader_model,
         system=load_prompt(PROMPT, formats="\n\n".join(map(describe, known.values()))),
-        prompt=f"Kind: {source.kind}\n\nTitle or caption:\n{source.title}\n\nText:\n{source.text}",
+        prompt=json.dumps(
+            {"kind": source.kind, "title_or_caption": source.title, "text": source.text},
+            ensure_ascii=False,
+            indent=2,
+        ),
     )
 
 
 async def save(source_id: uuid.UUID, reading: Reading, known: Mapping[uuid.UUID, Format]) -> None:
+    """Keep what was read. What an earlier reading of the same source gave is replaced."""
     hook = (reading.hook or "").strip()
     facts = list(dict.fromkeys(fact.strip() for fact in reading.facts if fact.strip()))
     vectors = await embeddings.embed([*facts, *([hook] if hook else [])])
@@ -77,6 +89,7 @@ async def save(source_id: uuid.UUID, reading: Reading, known: Mapping[uuid.UUID,
             source.format_id = ids.get(reading.format or "")
         if hook:
             source.hook, source.hook_embedding = hook, vectors.pop()
+        await session.execute(delete(FactRow).where(FactRow.source_id == source_id))
         session.add_all(
             FactRow(source_id=source_id, text=fact, embedding=vector)
             for fact, vector in zip(facts, vectors, strict=True)

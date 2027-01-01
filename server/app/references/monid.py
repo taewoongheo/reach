@@ -1,7 +1,9 @@
 """Monid, a paid service that reads public pages of TikTok. Every answer is kept on disk."""
 
+import asyncio
 import hashlib
 import json
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -15,6 +17,9 @@ from app.process import ProcessTimeout, run_process
 
 # A long answer isn't printed, but put here for a while.
 ANSWERS_HOST = "sfs.monid.ai"
+
+# Whoever asks for the same thing at the same time waits here, and then reads it from disk.
+_asking: defaultdict[Path, asyncio.Lock] = defaultdict(asyncio.Lock)
 
 
 class MonidError(Exception):
@@ -33,12 +38,14 @@ async def ask(
 ) -> Answer:
     """Call an endpoint, or read what it said last time. With `fresh` it is paid for again."""
     kept = _file_of(provider, endpoint, query)
-    if kept.exists() and not fresh:
+    async with _asking[kept]:
+        if fresh or not kept.exists():
+            _keep(kept, await _call(provider, endpoint, query))
         answer = json.loads(kept.read_text())
-    else:
-        answer = await _call(provider, endpoint, query)
-        kept.parent.mkdir(parents=True, exist_ok=True)
-        kept.write_text(json.dumps(answer))
+        if link := _download_link(answer["output"]):
+            # It is paid for and kept already. If this fails, the next time begins here.
+            answer["output"] = await _download(link, kept)
+            _keep(kept, answer)
     return Answer(answer["output"], datetime.fromisoformat(answer["createdAt"]))
 
 
@@ -46,6 +53,11 @@ def _file_of(provider: str, endpoint: str, query: dict[str, Any]) -> Path:
     request = json.dumps([provider, endpoint, query], sort_keys=True)
     name = hashlib.md5(request.encode(), usedforsecurity=False).hexdigest()[:14]
     return settings.collected_dir / f"{name}.json"
+
+
+def _keep(file: Path, answer: dict[str, Any]) -> None:
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(json.dumps(answer))
 
 
 async def _call(provider: str, endpoint: str, query: dict[str, Any]) -> dict[str, Any]:
@@ -64,11 +76,8 @@ async def _call(provider: str, endpoint: str, query: dict[str, Any]) -> dict[str
     except json.JSONDecodeError as error:
         reason = (completed.stderr or completed.stdout).strip()[-300:]
         raise MonidError(f"{endpoint}: {reason}") from error
-    output = answer.get("output")
-    if not output:
+    if not answer.get("output"):
         raise MonidError(f"{endpoint}: {json.dumps(answer)[:300]}")
-    if link := _download_link(output):
-        answer["output"] = await _download(link)
     return answer
 
 
@@ -77,10 +86,16 @@ def _download_link(output: dict[str, Any]) -> str | None:
     return data.get("download_link") if isinstance(data, dict) else None
 
 
-async def _download(link: str) -> dict[str, Any]:
+async def _download(link: str, kept: Path) -> dict[str, Any]:
     if urlsplit(link).hostname != ANSWERS_HOST:
         raise MonidError(f"the answer is at an unexpected address: {link}")
-    async with httpx.AsyncClient(timeout=60) as client:
-        response = await client.get(link)
+    try:
+        async with httpx.AsyncClient(timeout=60) as client:
+            response = await client.get(link)
         response.raise_for_status()
         return response.json()
+    except (httpx.HTTPError, json.JSONDecodeError) as error:
+        raise MonidError(
+            f"paid for, but not downloaded: {error!r}. Try again, or delete {kept.name} to pay for "
+            "a new answer"
+        ) from error

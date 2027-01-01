@@ -73,11 +73,14 @@ class Format(Strict):
     labels: list[Label]
 
     @model_validator(mode="after")
-    def searches_fill_slots_that_exist(self) -> Self:
+    def searches_fit_the_slots(self) -> Self:
         names = {slot.name for slot in self.slots}
         for search in self.searches:
             if unknown := set(search.slots) - names:
                 raise ValueError(f"{search.name} fills unknown slots: {unknown}")
+        filled = {name for search in self.searches for name in search.slots}
+        if unfounded := {slot.name for slot in self.slots if slot.is_fact} - filled:
+            raise ValueError(f"no search finds the facts of {unfounded}")
         return self
 
     def slot(self, name: str) -> Slot:

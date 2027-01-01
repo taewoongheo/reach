@@ -134,7 +134,8 @@ def _subtitle_link(item: dict[str, Any]) -> str | None:
 
 
 def _english_subtitles(item: dict[str, Any]) -> Iterator[dict[str, Any]]:
-    for subtitle in item["video"].get("subtitleInfos") or []:
+    video = item.get("video") or {}
+    for subtitle in video.get("subtitleInfos") or []:
         is_english = subtitle["LanguageCodeName"].startswith("eng")
         host = urlsplit(subtitle["Url"]).hostname or ""
         if is_english and subtitle["Format"] == "webvtt" and host.endswith(SUBTITLE_HOSTS):

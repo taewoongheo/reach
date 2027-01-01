@@ -6,8 +6,8 @@ can only guess. Far above that, it still finds something that gives ours away.
 
 import random
 import re
-from collections.abc import Awaitable, Callable
-from typing import Literal
+from collections.abc import Awaitable, Callable, Iterable
+from typing import Any, Literal
 
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -17,10 +17,9 @@ from sqlalchemy.orm import selectinload
 from app.config import settings
 from app.db import SessionLocal
 from app.llm.client import LLMClient
-from app.pipeline.views import latest_results
 from app.plan_loop.prompts import prompt
 from app.references.accounts import EXAMPLE
-from app.tables import RunRow, SourceRow
+from app.tables import RunRow, RunStepRow, SourceRow
 from app.together import together
 
 # How many scripts of the account the model may read before it has to tell one from ours.
@@ -101,13 +100,21 @@ async def _our_scripts(session: AsyncSession, count: int) -> list[str]:
         .options(selectinload(RunRow.steps))
         .order_by(RunRow.created_at.desc())
     )
-    scripts = []
-    for run in runs:
-        results = latest_results(run.steps)
-        # A script with a problem was never shown to anyone.
-        if results.get("script") and results.get("problem") is None:
-            scripts.append(plain(" ".join(line["text"] for line in results["script"])))
-    return scripts[:count]
+    scripts = [script for run in runs if (script := _newest_shown(run.steps))]
+    return [plain(" ".join(line["text"] for line in script)) for script in scripts[:count]]
+
+
+def _newest_shown(steps: Iterable[RunStepRow]) -> list[dict[str, Any]] | None:
+    """The last script of a run that passed its check. The others were never shown to anyone."""
+    written = shown = None
+    for step in steps:
+        if step.status != "succeeded":
+            continue
+        if step.name == "write_script":
+            written = step.output["script"]
+        elif step.name == "check_script" and step.output["problem"] is None:
+            shown = written
+    return shown
 
 
 async def _their_scripts(session: AsyncSession) -> list[str]:

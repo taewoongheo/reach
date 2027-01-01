@@ -44,7 +44,10 @@ async def write_cases(llm: LLMClient, format: Format, *, videos: int, papers: in
         sources = await _comparing(session, SourceRow.format_id.is_not(None), videos)
         sources += await _comparing(session, SourceRow.kind == "paper", papers)
     cases = await together([_write_case(llm, format, source) for source in sources], at_once=8)
-    _save([case for case in cases if case])
+    useful = [case for case in cases if case]
+    if not useful:
+        raise ValueError("no source compares two ways. Collect and read some before making cases")
+    _save(useful)
 
 
 async def rewrite_queries(llm: LLMClient, format: Format) -> None:

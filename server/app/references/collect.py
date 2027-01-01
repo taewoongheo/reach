@@ -41,7 +41,7 @@ async def collect_accounts(handles: Iterable[str], *, pages: int, fresh: bool = 
             # One account that is gone or private shouldn't stop the others.
             log.warning("could not read %s: %s", handle, error)
 
-    await together(map(collect, handles), at_once=AT_ONCE)
+    await together(map(collect, dict.fromkeys(handles)), at_once=AT_ONCE)
 
 
 async def collect_papers(queries: Iterable[str], *, limit: int) -> None:
