@@ -443,7 +443,40 @@ def test_numbers_may_be_rounded():
 )
 def test_how_many_times_more_follows_from_both_numbers_or_the_source(line, source):
     found = [*EVIDENCE[:2], evidence(3, source)]
-    assert problem_with(found=found, result=(line, [3]), sides=None) is None
+    hook = ("One drop set against three full sets.", [])
+    assert problem_with(found=found, hook=hook, result=(line, [3]), sides=None) is None
+
+
+@pytest.mark.parametrize(
+    "hook, holds",
+    [
+        ("One drop set grew the triceps twice as much as three full sets.", True),
+        ("One drop set more than doubled triceps growth.", True),
+        ("Three full sets almost halved their triceps growth.", True),
+        ("Three sets twice a week lose against one drop set.", True),
+        ("One drop set grew the triceps three times more.", False),
+        ("One drop set grew the triceps 40% more.", False),
+        ("Three full sets grew the triceps 50% less.", True),
+    ],
+)
+def test_the_hook_promises_what_the_result_gives(hook, holds):
+    problem = problem_with(hook=(hook, []))
+    assert problem is None if holds else "hook says" in problem.message
+
+
+def test_the_hook_is_compared_with_the_numbers_before_rounding():
+    found = [*EVIDENCE[:2], evidence(3, "Full reps grew it 4.4% and the bottom half 7.6%.")]
+    changes = {"result": ("Full reps, plus 4%. Bottom half, plus 8.", [3]), "sides": None}
+    assert problem_with(found=found, hook=("It grew 70% more.", []), **changes) is None
+    problem = problem_with(found=found, hook=("It grew twice as much.", []), **changes)
+    assert 'hook says "twice"' in problem.message
+
+
+def test_the_result_may_give_the_ratio_itself():
+    found = [*EVIDENCE[:2], evidence(3, "1x for the regular plank, 2x for the tucked one.")]
+    changes = {"result": ("Regular plank, 1x. Tucked plank, 2x.", [3]), "sides": None}
+    hook = ("It worked the abs twice as hard.", [])
+    assert problem_with(found=found, hook=hook, **changes) is None
 
 
 def test_every_part_is_one_line():

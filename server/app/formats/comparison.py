@@ -35,6 +35,7 @@ COMPARISON = Format(
                 "Slow reps almost halved their bench gains.",
                 "This is going to piss some people off, but the cable lateral raise isn't better.",
             ],
+            sums_up="result",
         ),
         Slot(
             name="setup",

@@ -25,6 +25,8 @@ class Slot(Strict):
     required: bool = False
     # A fact can't be made up. Without material this part is left out, while others are invented.
     is_fact: bool = False
+    # The slot this one sums up. "Twice as much" has to follow from the numbers there.
+    sums_up: str | None = None
 
 
 class Search(Strict):
@@ -75,6 +77,8 @@ class Format(Strict):
     @model_validator(mode="after")
     def searches_fit_the_slots(self) -> Self:
         names = {slot.name for slot in self.slots}
+        if unknown := {slot.sums_up for slot in self.slots if slot.sums_up} - names:
+            raise ValueError(f"unknown slots are summed up: {unknown}")
         for search in self.searches:
             if unknown := set(search.slots) - names:
                 raise ValueError(f"{search.name} fills unknown slots: {unknown}")

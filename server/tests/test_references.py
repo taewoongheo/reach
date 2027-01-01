@@ -272,6 +272,13 @@ def test_a_search_can_only_fill_slots_that_exist():
         Format.model_validate(COMPARISON.model_dump() | {"searches": [wrong]})
 
 
+def test_only_a_slot_that_exists_is_summed_up():
+    hook = COMPARISON.slots[0].model_dump() | {"sums_up": "nowhere"}
+    others = [slot.model_dump() for slot in COMPARISON.slots[1:]]
+    with pytest.raises(ValueError, match="nowhere"):
+        Format.model_validate(COMPARISON.model_dump() | {"slots": [hook, *others]})
+
+
 def test_a_slot_that_states_facts_needs_a_search():
     others = [search.model_dump() for search in COMPARISON.searches[1:]]
     with pytest.raises(ValueError, match="no search finds the facts"):

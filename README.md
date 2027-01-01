@@ -72,7 +72,7 @@ pick a format → draw materials → turn them into topics → judge the topics 
 ```
 
 - **Materials** are facts from videos that got at least twice the views their account usually gets. Every fifth run explores instead: videos with few views but many reactions, comments, and topics the model makes up.
-- **Evidence** comes from a vector search (pgvector) over facts, comments, and first lines. The script says which text each line was made from, and code checks that every number of a study is in its source.
+- **Evidence** comes from a vector search (pgvector) over facts, comments, and first lines. The script says which text each line was made from, and code checks that every number of a study is in its source, and that the first line promises no more than the result gives.
 - **A format** is data: the parts of the script, what to search for each part, and the questions a topic has to pass. There is one so far, a comparison of two ways to train.
 - **The person** approves, sends the script back, or asks for another topic. An approved script becomes a content on the calendar. Its video can't be made automatically yet.
 
