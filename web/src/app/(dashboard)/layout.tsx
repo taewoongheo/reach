@@ -9,9 +9,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
       <Suspense>
         <AppSidebar />
       </Suspense>
-      <main className="min-w-0 flex-1 px-8 py-7 has-data-full-bleed:p-0">
-        {children}
-      </main>
+      <main className="min-w-0 flex-1">{children}</main>
     </div>
   );
 }

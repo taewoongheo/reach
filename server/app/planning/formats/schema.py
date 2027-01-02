@@ -19,6 +19,7 @@ class Slot(Strict):
     name: str
     # What people call it on the dashboard.
     title: str
+    about: str = ""
     job: str
     examples: list[str] = []
     # Without material for it, the topic can't be made at all.
@@ -33,6 +34,7 @@ class Search(Strict):
     """One query, and the slots that are filled with what it finds."""
 
     name: str
+    title: str = ""
     wanted: str
     # A query that works well, for another topic. The model writes one like it.
     example: str | None = None
@@ -68,21 +70,24 @@ class Search(Strict):
 class Question(Strict):
     """What to ask about a topic, to be answered with yes or no. Yes is always the good answer."""
 
+    title: str = ""
     text: str
     # One "no" to a required question rules the topic out. The others give a point for a "yes".
     required: bool
 
 
-class Label(Strict):
-    """A choice that was made in the script, kept to compare the results later."""
-
-    name: str
-    title: str
-    options: list[str]
-
-
 class Format(Strict):
+    """Every `title` and `about` is for people, in Korean. The model never sees them.
+
+    They are empty in the formats that were stored before they existed.
+    """
+
+    # A run keeps the format it began with, which may have parts that are gone by now.
+    model_config = ConfigDict(extra="ignore")
+
     name: str
+    title: str = ""
+    about: str = ""
     # What kind of topic fits, such as "A vs B".
     topic_shape: str
     # How the script sounds as a whole.
@@ -90,7 +95,6 @@ class Format(Strict):
     slots: list[Slot]
     searches: list[Search]
     questions: list[Question]
-    labels: list[Label]
 
     @model_validator(mode="after")
     def searches_fit_the_slots(self) -> Self:

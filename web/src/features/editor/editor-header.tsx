@@ -4,7 +4,6 @@ import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { boardUrl } from "@/features/board/selection";
-import { experimentsUrl } from "@/features/experiments/url";
 import { videoTitle } from "@/features/runs/labels";
 import type { RunDetail } from "@/features/runs/queries";
 import {
@@ -26,15 +25,12 @@ export function EditorHeader({ run }: { run: RunDetail | undefined }) {
       <Button
         variant="ghost"
         size="icon"
-        aria-label={run?.only_step ? "실험으로" : "제작 화면으로"}
+        aria-label="제작 화면으로"
         nativeButton={false}
         render={
           <Link
-            href={
-              run?.only_step
-                ? experimentsUrl(run.only_step)
-                : boardUrl(saved.run_id, "render_video")
-            }
+            // An experiment isn't on the canvas.
+            href={run?.only_step ? "/" : boardUrl(saved.run_id, "render_video")}
           />
         }
       >

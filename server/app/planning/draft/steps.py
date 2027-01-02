@@ -155,7 +155,6 @@ async def pick_topic(given: PickTopicInput, context: StepContext) -> PlanState:
         "queries": {},
         "evidence": [],
         "script": None,
-        "labels": {},
         "missing": None,
         "problem": None,
         "feedback": None,
@@ -220,7 +219,6 @@ async def write_script(given: WriteScriptInput, context: StepContext) -> PlanSta
     )
     return {
         "script": [line.model_dump() for line in draft.lines],
-        "labels": draft.labels.model_dump(),
         "missing": draft.missing,
         "writes": given.writes + 1,
     }
@@ -259,7 +257,6 @@ class SavePlanInput(StepInput):
     format_id: uuid.UUID
     topic: JudgedTopic
     script: list[Line]
-    labels: dict[str, str]
     is_exploration: bool
 
 
@@ -281,7 +278,6 @@ async def save_plan(given: SavePlanInput, context: StepContext) -> PlanState:
                     topic=given.topic.topic,
                     script=[line.model_dump() for line in given.script],
                     reasons=[answer.model_dump() for answer in given.topic.answers],
-                    labels=given.labels,
                     is_exploration=given.is_exploration,
                 )
             )

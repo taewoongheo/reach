@@ -3,8 +3,8 @@
 import {
   CalendarDays,
   Clapperboard,
-  FlaskConical,
   History,
+  LayoutTemplate,
   Lightbulb,
 } from "lucide-react";
 import Link from "next/link";
@@ -14,8 +14,8 @@ import { cn } from "@/lib/utils";
 
 const MENU = [
   { href: "/plans", label: "기획", icon: Lightbulb },
+  { href: "/formats", label: "포맷", icon: LayoutTemplate },
   { href: "/", label: "제작", icon: Clapperboard },
-  { href: "/experiments", label: "실험", icon: FlaskConical },
   {
     href: "/calendar",
     label: "캘린더",

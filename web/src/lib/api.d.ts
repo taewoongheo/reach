@@ -303,6 +303,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/formats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Formats */
+        get: operations["list_formats_formats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/videos/{id}": {
         parameters: {
             query?: never;
@@ -994,10 +1011,25 @@ export interface components {
             /** Changed */
             changed: boolean;
         };
-        /** Format */
+        /**
+         * Format
+         * @description Every `title` and `about` is for people, in Korean. The model never sees them.
+         *
+         *     They are empty in the formats that were stored before they existed.
+         */
         Format: {
             /** Name */
             name: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * About
+             * @default
+             */
+            about: string;
             /** Topic Shape */
             topic_shape: string;
             /** Style */
@@ -1008,8 +1040,25 @@ export interface components {
             searches: components["schemas"]["Search"][];
             /** Questions */
             questions: components["schemas"]["Question"][];
-            /** Labels */
-            labels: components["schemas"]["Label"][];
+        };
+        /** FormatDetail */
+        FormatDetail: {
+            format: components["schemas"]["Format"];
+            /** Video Count */
+            video_count: number;
+            /** Videos */
+            videos: components["schemas"]["FormatVideo"][];
+        };
+        /** FormatVideo */
+        FormatVideo: {
+            /** Hook */
+            hook: string;
+            /** Account */
+            account: string | null;
+            /** Views */
+            views: number;
+            /** Url */
+            url: string;
         };
         /** Frame */
         Frame: {
@@ -1184,18 +1233,6 @@ export interface components {
             cost_usd: number;
             /** Duration Ms */
             duration_ms: number;
-        };
-        /**
-         * Label
-         * @description A choice that was made in the script, kept to compare the results later.
-         */
-        Label: {
-            /** Name */
-            name: string;
-            /** Title */
-            title: string;
-            /** Options */
-            options: string[];
         };
         /** Line */
         Line: {
@@ -1419,10 +1456,6 @@ export interface components {
             evidence: components["schemas"]["Evidence"][];
             /** Script */
             script: components["schemas"]["Line"][];
-            /** Labels */
-            labels: {
-                [key: string]: string;
-            };
             problem: components["schemas"]["Problem"] | null;
             /** Content Id */
             content_id: string | null;
@@ -1562,6 +1595,11 @@ export interface components {
          * @description What to ask about a topic, to be answered with yes or no. Yes is always the good answer.
          */
         Question: {
+            /**
+             * Title
+             * @default
+             */
+            title: string;
             /** Text */
             text: string;
             /** Required */
@@ -1808,6 +1846,11 @@ export interface components {
         Search: {
             /** Name */
             name: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
             /** Wanted */
             wanted: string;
             /** Example */
@@ -2047,6 +2090,11 @@ export interface components {
             name: string;
             /** Title */
             title: string;
+            /**
+             * About
+             * @default
+             */
+            about: string;
             /** Job */
             job: string;
             /**
@@ -3133,6 +3181,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_formats_formats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormatDetail"][];
                 };
             };
         };

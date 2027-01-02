@@ -1,12 +1,9 @@
 "use client";
 
-import { FlaskConical, X } from "lucide-react";
-import Link from "next/link";
+import { X } from "lucide-react";
 import { useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
-import { useStepFormats } from "@/features/experiments/queries";
-import { experimentsUrl } from "@/features/experiments/url";
 import { stepLabel } from "@/features/runs/labels";
 import type { RunDetail } from "@/features/runs/queries";
 import { RunControls } from "@/features/runs/run-controls";
@@ -105,26 +102,8 @@ export function StepPanel({
           {executions.length > 0 && (
             <StepLog runId={run.id} executions={executions} />
           )}
-          <TryAlone runId={run.id} name={name} />
         </div>
       </div>
     </aside>
-  );
-}
-
-/** The way to try this step again and again, without the steps around it. */
-function TryAlone({ runId, name }: { runId: string; name: string }) {
-  const { data: formats } = useStepFormats();
-  const format = formats?.find((format) => format.name === name);
-  if (!format) return null;
-  return (
-    <Button
-      variant="outline"
-      className="mt-6"
-      nativeButton={false}
-      render={<Link href={experimentsUrl(format.name, runId)} />}
-    >
-      <FlaskConical />이 단계만 실험하기
-    </Button>
   );
 }

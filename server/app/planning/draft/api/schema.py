@@ -56,7 +56,6 @@ class PlanRunDetail(PlanRun):
     queries: dict[str, str]
     evidence: list[Evidence]
     script: list[Line]
-    labels: dict[str, str]
     problem: Problem | None
     # The content the approved script became.
     content_id: uuid.UUID | None
