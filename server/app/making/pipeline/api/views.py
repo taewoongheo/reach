@@ -70,6 +70,7 @@ async def details(session: AsyncSession, runs: list[RunRow]) -> list[RunDetail]:
 async def experiments(session: AsyncSession, runs: list[RunRow]) -> list[Experiment]:
     shown = []
     for run, view in zip(runs, await details(session, runs), strict=True):
+        assert run.only_step and run.input is not None  # the table has both or neither
         needed = STEPS[run.only_step].input
         given = needed.arrange(needed.pick(run.input))
         shown.append(Experiment(**dict(view), input=given))
@@ -84,24 +85,26 @@ def detail(
 ) -> RunDetail:
     """The steps, scenes and renders are the ones of this run, the renders newest first."""
     results = latest_results(run.steps)
-    return RunDetail(
-        **summary(run).model_dump(),
-        content_id=run.content_id,
-        only_step=run.only_step,
-        stop_after=run.stop_after,
-        posts=run.content.posts if run.content else [],
-        steps=steps,
-        stuck_points=results.get("stuck_points", []),
-        chosen=results.get("chosen"),
-        plan=results.get("plan"),
-        violations=results.get("violations", []),
-        narration=results.get("narration"),
-        shots=results.get("shots", {}),
-        scenes=scenes,
-        assets=results.get("assets", {}),
-        video_id=results.get("video_id"),
-        newest_render=renders[0] if renders else None,
-        finished_render_id=next((r.id for r in renders if r.status == "succeeded"), None),
+    return RunDetail.model_validate(
+        summary(run).model_dump()
+        | dict(
+            content_id=run.content_id,
+            only_step=run.only_step,
+            stop_after=run.stop_after,
+            posts=run.content.posts if run.content else [],
+            steps=steps,
+            stuck_points=results.get("stuck_points", []),
+            chosen=results.get("chosen"),
+            plan=results.get("plan"),
+            violations=results.get("violations", []),
+            narration=results.get("narration"),
+            shots=results.get("shots", {}),
+            scenes=scenes,
+            assets=results.get("assets", {}),
+            video_id=results.get("video_id"),
+            newest_render=renders[0] if renders else None,
+            finished_render_id=next((r.id for r in renders if r.status == "succeeded"), None),
+        )
     )
 
 
@@ -109,17 +112,17 @@ async def count_contents(session: AsyncSession, unpublished: Select) -> BoardSum
     """`unpublished` selects the newest run of each content that is not posted anywhere."""
     statuses = unpublished.with_only_columns(RunRow.status, func.count()).group_by(RunRow.status)
     count = {status: number for status, number in await session.execute(statuses)}
-    published = await session.scalar(select(func.count(PostRow.content_id.distinct())))
+    published = await session.scalars(select(func.count(PostRow.content_id.distinct())))
     return BoardSummary(
         making=count.get("queued", 0) + count.get("running", 0),
         waiting=count.get("waiting", 0),
         stopped=sum(count.get(status, 0) for status in ("paused", "failed", "cancelled")),
         ready=count.get("succeeded", 0),
-        published=published,
+        published=published.one(),
     )
 
 
-def newest_unpublished_runs() -> Select[tuple[RunRow]]:
+def newest_unpublished_runs() -> Select[RunRow]:
     """The newest run of each content that is not posted anywhere yet."""
     newest = (
         select(RunRow.id)
@@ -136,7 +139,7 @@ def state_before(run: RunRow, step: StepName) -> dict[str, Any]:
     for index, execution in enumerate(run.steps):
         if execution.name == step:
             earlier = run.steps[:index]
-    given = {"exercise": run.exercise} if run.content else run.input
+    given = {"exercise": run.exercise} if run.content else run.input or {}
     return given | latest_results(earlier)
 
 

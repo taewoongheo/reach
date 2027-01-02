@@ -19,11 +19,12 @@ from app.making.pipeline.inputs import (
     WritePlanInput,
     WriteShotsInput,
 )
-from app.making.pipeline.state import PipelineState, StepName
+from app.making.pipeline.state import PipelineState
 from app.making.production.pictures import scenes, shots
 from app.making.production.voice import narration
 from app.making.ten_days import planner
 from app.making.ten_days.rules import check_plan
+from app.making.ten_days.schema import Slot
 from app.making.ten_days.template import build_plan
 from app.making.video import store
 from app.making.video.assemble import assemble
@@ -98,15 +99,17 @@ async def write_shots(given: WriteShotsInput, context: StepContext) -> PipelineS
 
 async def make_assets(given: MakeAssetsInput, context: StepContext) -> PipelineState:
     """Make every scene. Without a key for the service, the scenes stay placeholders."""
-    files: dict[str, uuid.UUID | None] = await scenes.closing_scenes()
+    files: dict[Slot, uuid.UUID | None] = await scenes.closing_scenes()
     if settings.muse_api_key.get_secret_value():
-        seconds = {slot: given.narration.seconds_of(slot) for slot in given.shots}
+        seconds: dict[Slot, float] = {
+            slot: given.narration.seconds_of(slot) for slot in given.shots
+        }
         files |= await scenes.make_scenes(context.run_id, given.shots, seconds)
     return {"assets": {slot: str(id) if id else None for slot, id in files.items()}}
 
 
 async def assemble_video(given: AssembleVideoInput, context: StepContext) -> PipelineState:
-    pictures = {slot: id for slot, id in given.assets.items() if id}
+    pictures: dict[Slot, uuid.UUID] = {slot: id for slot, id in given.assets.items() if id}
     needed = {*pictures.values(), given.narration.asset_id} - {None}
     async with SessionLocal() as session:
         rows = await session.scalars(select(AssetRow).where(AssetRow.id.in_(needed)))
@@ -129,7 +132,8 @@ async def render_video(given: RenderVideoInput, context: StepContext) -> Pipelin
     return {"render_id": str(render.id)}
 
 
-STEPS: dict[StepName, Step] = {
+# The names are those of `StepName`.
+STEPS: dict[str, Step] = {
     "suggest_stuck_points": Step(suggest_stuck_points, SuggestStuckPointsInput),
     "write_plan": Step(write_plan, WritePlanInput),
     "check_rules": Step(check_rules, CheckRulesInput),

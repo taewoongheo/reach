@@ -20,7 +20,7 @@ async def has_to_explore(session: AsyncSession, run_id: uuid.UUID, every: int) -
     plan_loops = select(func.count()).where(
         RunRow.settings.is_not(None), RunRow.created_at <= this_run
     )
-    return await session.scalar(plan_loops) % every == 0
+    return (await session.scalars(plan_loops)).one() % every == 0
 
 
 async def draw_proven(session: AsyncSession, settings: PlanSettings) -> list[Material]:
@@ -44,7 +44,7 @@ async def draw_promising(session: AsyncSession, settings: PlanSettings) -> list[
 
 async def _draw_facts(
     session: AsyncSession, results, condition: ColumnElement[bool], count: int
-) -> list[tuple[str, None]]:
+) -> list[tuple[str, str | None]]:
     query = (
         select(FactRow.text)
         .join(results, results.c.source_id == FactRow.source_id)
@@ -55,7 +55,7 @@ async def _draw_facts(
     return [(text, None) for text in await session.scalars(query)]
 
 
-async def _draw_comments(session: AsyncSession, count: int) -> list[tuple[str, str]]:
+async def _draw_comments(session: AsyncSession, count: int) -> list[tuple[str, str | None]]:
     place = func.row_number().over(
         partition_by=CommentRow.source_id, order_by=(CommentRow.likes.desc(), CommentRow.id)
     )

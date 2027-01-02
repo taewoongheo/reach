@@ -163,7 +163,7 @@ class RunRow(Base):
     def exercise(self) -> str:
         """Empty for a plan loop, and for an experiment with a step that doesn't need to know it."""
         if self.content:
-            return self.content.exercise
+            return self.content.exercise or ""
         given = self.input or {}
         return given.get("exercise") or given.get("plan", {}).get("exercise", "")
 

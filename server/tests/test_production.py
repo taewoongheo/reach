@@ -5,6 +5,7 @@ import base64
 import json
 import subprocess
 import uuid
+from typing import Any
 
 import httpx
 import pytest
@@ -166,7 +167,7 @@ async def test_an_approved_plan_becomes_an_edit_with_pictures_and_voice(
     await session.commit()
 
     context = RunContext(run.id, client(ScriptedModel(EPISODE.model_dump())))
-    state = {"plan": PLAN.model_dump()}
+    state: dict[str, Any] = {"plan": PLAN.model_dump()}
     for name in ("make_voice", "write_shots", "make_assets", "assemble_video"):
         # The state is saved as JSON between two steps.
         state |= json.loads(json.dumps(await perform(STEPS, name, state, context)))
@@ -288,7 +289,7 @@ async def test_the_script_is_read_by_the_chosen_voice(voice_service, session, mo
         "Day one.",
         PLAN.scene("day1_problem").line,
     ]
-    assert files.path_of(voice.asset_id).exists()
+    assert voice.asset_id and files.path_of(voice.asset_id).exists()
     assert voice.lines[1].word_starts == [0.6, 0.7]
 
 
@@ -327,39 +328,38 @@ def no_waiting(monkeypatch) -> list:
     return asked_waits
 
 
-def in_order(*answers):
-    """Give the listed answers, and raise the ones that are errors."""
-    left = list(answers)
+class InOrder:
+    """Gives the listed answers, and raises the ones that are errors."""
 
-    def answer(request: httpx.Request) -> httpx.Response:
-        given = left.pop(0)
+    def __init__(self, *answers: httpx.Response | Exception) -> None:
+        self.left = list(answers)
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        given = self.left.pop(0)
         if isinstance(given, Exception):
             raise given
         return given
-
-    answer.left = left
-    return answer
 
 
 BUSY = httpx.Response(429, headers={"retry-after": "7"}, json={"error": {"message": "slow down"}})
 
 
 async def test_a_busy_service_is_asked_again(no_waiting):
-    answer = in_order(BUSY, httpx.ConnectError("no route"), httpx.Response(200))
+    answer = InOrder(BUSY, httpx.ConnectError("no route"), httpx.Response(200))
     response = await provider.call(pretend_client(answer), "POST", "videos")
     assert response.status_code == 200
     assert no_waiting == ["7", None]
 
 
 async def test_giving_up_says_what_the_service_said(no_waiting):
-    answer = in_order(*[BUSY] * provider.MAX_ATTEMPTS)
+    answer = InOrder(*[BUSY] * provider.MAX_ATTEMPTS)
     with pytest.raises(ProviderError, match="429: slow down"):
         await provider.call(pretend_client(answer), "POST", "videos")
 
 
 @pytest.mark.parametrize(("method", "tried_again"), [("GET", True), ("POST", False)])
 async def test_an_order_is_not_repeated_when_its_answer_got_lost(no_waiting, method, tried_again):
-    answer = in_order(httpx.ReadTimeout("late"), httpx.Response(200))
+    answer = InOrder(httpx.ReadTimeout("late"), httpx.Response(200))
     if tried_again:
         await provider.call(pretend_client(answer), method, "videos/1")
     else:

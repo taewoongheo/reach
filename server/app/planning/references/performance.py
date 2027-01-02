@@ -4,6 +4,7 @@ A small account and a large one can't be compared by their views. So every post 
 the ten posts its own account made around the same time.
 """
 
+import uuid
 from datetime import timedelta
 
 from sqlalchemy import Float, Select, and_, cast, func, select
@@ -16,7 +17,7 @@ SETTLED_AFTER = timedelta(days=7)
 NEIGHBORS = 10
 
 
-def performances() -> Select[tuple]:
+def performances() -> Select[uuid.UUID, float, float]:
     """One row per post: `source_id`, `times_views` and `times_reactions`.
 
     2.0 means twice as much as usual. What is usual is the median of the five posts before and the
@@ -24,7 +25,6 @@ def performances() -> Select[tuple]:
     gives more. Posts of an account with too few posts are left out.
     """
     reactions = SourceRow.likes + SourceRow.saves + SourceRow.shares
-    by_account = {"partition_by": SourceRow.account}
     posts = (
         select(
             SourceRow.id,
@@ -32,9 +32,9 @@ def performances() -> Select[tuple]:
             SourceRow.views,
             (cast(reactions, Float) / func.nullif(SourceRow.views, 0)).label("reactions"),
             func.row_number()
-            .over(**by_account, order_by=(SourceRow.posted_at, SourceRow.id))
+            .over(partition_by=SourceRow.account, order_by=(SourceRow.posted_at, SourceRow.id))
             .label("place"),
-            func.count().over(**by_account).label("total"),
+            func.count().over(partition_by=SourceRow.account).label("total"),
         )
         .where(
             SourceRow.account.is_not(None),

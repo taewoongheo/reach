@@ -108,7 +108,7 @@ async def read_render_file(id: uuid.UUID, session: SessionDep) -> FileResponse:
     path = renders.output_path(id)
     if render is None or render.status != "succeeded" or not path.exists():
         raise HTTPException(status_code=404, detail="완성된 영상이 없습니다")
-    run = await session.scalar(
+    runs = await session.scalars(
         select(RunRow)
         .join(VideoRow, VideoRow.run_id == RunRow.id)
         .where(VideoRow.id == render.video_id)
@@ -116,7 +116,7 @@ async def read_render_file(id: uuid.UUID, session: SessionDep) -> FileResponse:
     )
     # With a file name the answer is a download, so a link to it doesn't leave the page. A <video>
     # plays it all the same, and FileResponse answers the Range requests it needs to jump in time.
-    name = f"10 {run.exercise} days v{render.version}.mp4"
+    name = f"10 {runs.one().exercise} days v{render.version}.mp4"
     return FileResponse(path, media_type="video/mp4", filename=name)
 
 

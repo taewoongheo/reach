@@ -31,7 +31,7 @@ NOT_ALONE: set[StepName] = {"approve_plan", "render_video"}
 async def list_steps() -> list[StepFormat]:
     """The steps that can be tried, and what their input has to look like."""
     return [
-        StepFormat(name=name, input_schema=step.input.model_json_schema())
+        StepFormat.model_validate({"name": name, "input_schema": step.input.model_json_schema()})
         for name, step in STEPS.items()
         if name not in NOT_ALONE
     ]

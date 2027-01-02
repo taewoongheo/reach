@@ -5,9 +5,9 @@ import uuid
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from itertools import groupby, permutations
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, create_model
+from pydantic import BaseModel, conlist, create_model
 
 from app.config import settings
 from app.engine.llm.client import LLMClient
@@ -195,15 +195,14 @@ def _numbers_in(text: str) -> tuple[list[float], list[float]]:
 
 def _draft_of(format: Format) -> type[Draft]:
     """A line for a slot that doesn't exist, or an unknown label, is not a valid answer."""
-    slots = Literal[*(slot.name for slot in format.slots)]
+    # These types are made while the program runs, which a type checker can't follow. Hence `Any`.
+    slots: Any = Literal[*(slot.name for slot in format.slots)]
     line = create_model("DraftLine", __base__=Line, slot=(slots, ...))
-    options = {label.name: (Literal[*label.options], ...) for label in format.labels}
-    return create_model(
-        "Draft",
-        __base__=Draft,
-        lines=(list[line], ...),
-        labels=(create_model("Labels", **options), ...),
-    )
+    options: dict[str, Any] = {
+        label.name: (Literal[*label.options], ...) for label in format.labels
+    }
+    labels = create_model("Labels", **options)
+    return create_model("Draft", __base__=Draft, lines=(conlist(line), ...), labels=(labels, ...))
 
 
 def _describe_slot(slot: Slot) -> str:

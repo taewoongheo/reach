@@ -26,6 +26,7 @@ async def call(
     When the connection breaks while waiting for an answer, the service may have done the work. Only
     a GET is sent again then, because it orders nothing.
     """
+    problem = ""
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
             response = await client.request(method, url, **request)

@@ -11,11 +11,14 @@ pick_format → draw_materials → propose_topics → judge_topics → pick_topi
                                        save_plan ← approve ── another ─┴ revise ─ approve_script
 """
 
+# The state fills up step by step, so the type calls every key optional. By the time one of the
+# functions below looks at a key, the step before it has set it.
+# pyright: reportTypedDictNotRequiredAccess=false
+
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
-from langgraph.graph.state import CompiledStateGraph
 
-from app.engine.runs.step import RunContext, node_of
+from app.engine.runs.step import RunContext, RunGraph, node_of
 from app.planning.loop.state import PlanState
 from app.planning.loop.steps import STEPS
 
@@ -23,7 +26,7 @@ from app.planning.loop.steps import STEPS
 MAX_WRITES = 3
 
 
-def build_plan_loop(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStateGraph:
+def build_plan_loop(checkpointer: BaseCheckpointSaver | None = None) -> RunGraph:
     """Without a checkpointer the graph can be looked at, but it can't wait for a person."""
     graph = StateGraph(PlanState, context_schema=RunContext)
     for name in STEPS:

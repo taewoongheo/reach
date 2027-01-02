@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.engine.runs.views import latest_results, step_views
 from app.planning.loop.api.schema import PlanRun, PlanRunDetail
+from app.planning.loop.settings import PlanSettings
 from app.planning.loop.state import PlanStepName
 from app.tables import RunRow, RunStepRow
 
@@ -26,7 +27,7 @@ async def detail(session: AsyncSession, run: RunRow) -> PlanRunDetail:
     topic = results.get("topic", {}).get("topic")
     return PlanRunDetail(
         **_summary(run, topic, results.get("is_exploration")).model_dump(),
-        settings=run.settings,
+        settings=PlanSettings.model_validate(run.settings),
         steps=await step_views(session, run.steps),
         format=results.get("format"),
         materials=results.get("materials", []),

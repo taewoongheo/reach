@@ -66,8 +66,9 @@ class LLMClient:
         prompt: str,
         step_id: uuid.UUID | None,
     ) -> Answer:
-        call = {"purpose": purpose, "model": model, "system": system, "prompt": prompt}
-        async with recorded(**call, step_id=step_id) as outcome:
+        async with recorded(
+            purpose=purpose, model=model, system=system, prompt=prompt, step_id=step_id
+        ) as outcome:
             completion = await self._language_model.complete(
                 model=model,
                 system=system,
@@ -95,8 +96,7 @@ class LLMClient:
 
         This is never retried: the tools may already have changed something.
         """
-        call = {"purpose": purpose, "model": model, "system": system, "prompt": prompt}
-        async with recorded(**call) as outcome:
+        async with recorded(purpose=purpose, model=model, system=system, prompt=prompt) as outcome:
             finished = await self._language_model.work(
                 model=model, system=system, prompt=prompt, tools=tools, on_event=on_event
             )

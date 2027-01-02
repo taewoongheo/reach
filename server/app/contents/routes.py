@@ -110,7 +110,7 @@ async def add_posts(body: NewPosts, content: ContentDep, session: SessionDep) ->
     return await read_one(session, content.id)
 
 
-async def read(session: AsyncSession, query: Select[tuple[ContentRow]]) -> list[Content]:
+async def read(session: AsyncSession, query: Select[ContentRow]) -> list[Content]:
     # Three more queries bring the rest of all contents, instead of three per content.
     rest = (ContentRow.runs, ContentRow.posts, ContentRow.plan)
     rows = await session.scalars(query.options(*map(selectinload, rest)))

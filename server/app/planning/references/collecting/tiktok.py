@@ -86,7 +86,7 @@ async def read_transcript(post: Post) -> str:
     return plain_text(kept.read_text())
 
 
-async def read_comments(url: str, account: str) -> list[Comment]:
+async def read_comments(url: str, account: str | None) -> list[Comment]:
     """The comments TikTok shows first. They are paid for."""
     query = {"video_id": url.rsplit("/", 1)[-1], "count": COMMENTS_PER_VIDEO}
     answer = await monid.ask("unlimitedscrapers", "/tiktok/comments", query)

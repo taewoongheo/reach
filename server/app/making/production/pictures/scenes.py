@@ -58,8 +58,8 @@ async def make_scenes(
             if not LIT & set(shots):
                 return []
             guide = await make(MUSCLE_GUIDE, lit)
-            references = [*lit, files.path_of(guide.source_asset_id)]
-            others = [slot for slot in shots if slot in LIT and slot != MUSCLE_GUIDE]
+            references = [*lit, uncut_picture(guide)]
+            others: list[Slot] = [slot for slot in shots if slot in LIT and slot != MUSCLE_GUIDE]
             return [guide, *await finish_all(make(slot, references) for slot in others)]
 
         unlit = [make(slot, character) for slot in shots if slot not in LIT]
@@ -133,14 +133,15 @@ class SceneOrder:
     async def _draw(self, scene: GenerationRow, references: Sequence[Path]) -> bytes:
         if self._shot.form == "image":
             return await self._muse.make_image(self._shot.prompt, references, self._shot.ratio)
-        if scene.order_id is None:
+        order_id = scene.order_id
+        if order_id is None:
             order_id = await self._muse.order_video(
                 self._shot.prompt, references, self._shot.ratio, self._seconds
             )
             # From here on the video is being made and paid for, whatever happens to this worker.
             await self._change(scene, order_id=order_id)
         try:
-            return await self._muse.collect_video(scene.order_id)
+            return await self._muse.collect_video(order_id)
         except muse.VideoFailed:
             # Nothing will ever come from this order, so the next attempt needs a new one.
             await self._change(scene, order_id=None)
@@ -159,7 +160,7 @@ class SceneOrder:
     async def _save_cut_out(self, scene: GenerationRow) -> None:
         asset_id = uuid.uuid4()
         with files.new_file(asset_id) as output:
-            await remove_background(files.path_of(scene.source_asset_id), scene.kind, output)
+            await remove_background(uncut_picture(scene), scene.kind, output)
             async with SessionLocal() as session:
                 await files.add_row(session, asset_id, self._slot, OUTPUT_TYPES[scene.kind])
                 await update_scene(session, scene, asset_id=asset_id, status="succeeded")
@@ -189,6 +190,12 @@ async def abandon(run_id: uuid.UUID) -> None:
             .values(status="cancelled")
         )
         await session.commit()
+
+
+def uncut_picture(scene: GenerationRow) -> Path:
+    """The picture of a scene that was drawn, still on its magenta background."""
+    assert scene.source_asset_id
+    return files.path_of(scene.source_asset_id)
 
 
 async def closing_scenes() -> dict[Slot, uuid.UUID | None]:

@@ -35,7 +35,7 @@ async def add_our_script(session, *texts: str, problem: dict | None = None) -> N
     session.add(run)
     await session.flush()
     written = [{"script": [{"slot": "hook", "text": text, "evidence": []}]} for text in texts]
-    outputs = [("write_script", output) for output in written]
+    outputs: list[tuple[str, dict]] = [("write_script", output) for output in written]
     outputs.insert(1, ("check_script", {"problem": problem}))
     session.add_all(
         RunStepRow(

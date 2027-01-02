@@ -8,7 +8,7 @@ drift from one scene to the next.
 import re
 import uuid
 from pathlib import Path
-from typing import Literal
+from typing import Literal, cast
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -77,7 +77,9 @@ class EpisodeDraft(BaseModel):
     day10_payoff: ShotDraft
 
     def shots(self) -> dict[Slot, ShotDraft]:
-        return {slot: shot for slot, shot in self if isinstance(shot, ShotDraft)}
+        # Every field except the equipment has the name of a slot.
+        by_name = {name: shot for name, shot in self if isinstance(shot, ShotDraft)}
+        return cast(dict[Slot, ShotDraft], by_name)
 
     @model_validator(mode="after")
     def muscles_are_lit_from_day_6_on(self):
@@ -126,7 +128,7 @@ async def write_shots(
             form=plan.scene(slot).form,
             prompt=compose(plan.scene(slot), shot, draft.equipment, narration.seconds_of(slot)),
             ratio=shot.ratio,
-            cut_edges=shot.cut_edges,
+            cut_edges=list(shot.cut_edges),
         )
         for slot, shot in draft.shots().items()
     }

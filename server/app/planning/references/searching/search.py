@@ -82,7 +82,7 @@ async def rest_of_sources(session: AsyncSession, found: list[Found]) -> list[Fou
     return [Found(*row) for row in rows]
 
 
-def _texts_of(library: Library) -> Select[tuple]:
+def _texts_of(library: Library) -> Select[Any, Any, Any, Any]:
     match library:
         case "facts":
             row = FactRow

@@ -4,7 +4,7 @@ import asyncio
 import json
 import logging
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import suppress
 from pathlib import Path
 from typing import Literal
@@ -57,7 +57,7 @@ AssistantEvent = AgentEvent | Finished | Failed
 
 async def answer(
     llm: LLMClient, video: Video, request: AssistantRequest
-) -> AsyncIterator[AssistantEvent]:
+) -> AsyncGenerator[AssistantEvent, None]:
     """Report what the assistant says and does while it works, and save its changes at the end."""
     events: asyncio.Queue[AgentEvent | None] = asyncio.Queue()
     with open_draft(video) as draft:
@@ -122,7 +122,7 @@ def write_prompt(video: Video, request: AssistantRequest) -> str:
         video=as_json(facts),
         layers="\n".join(as_json(layer) for layer in outline(document)),
         conversation="\n".join(as_json(message) for message in conversation) or "없음",
-        frame=request.frame,
+        frame=str(request.frame),
         targets="\n".join(targets) or "없음",
         message=request.message,
     )

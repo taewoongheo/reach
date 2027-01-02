@@ -9,11 +9,14 @@ suggest_stuck_points → write_plan → check_rules → approve_plan → make_vo
 Everything that costs money comes after a person has approved the plan.
 """
 
+# The state fills up step by step, so the type calls every key optional. By the time one of the
+# functions below looks at a key, the step before it has set it.
+# pyright: reportTypedDictNotRequiredAccess=false
+
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
-from langgraph.graph.state import CompiledStateGraph
 
-from app.engine.runs.step import RunContext, node_of
+from app.engine.runs.step import RunContext, RunGraph, node_of
 from app.making.pipeline.state import PipelineState
 from app.making.pipeline.steps import STEPS
 
@@ -21,7 +24,7 @@ from app.making.pipeline.steps import STEPS
 MAX_WRITES = 3
 
 
-def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStateGraph:
+def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> RunGraph:
     """Without a checkpointer the graph can be looked at, but it can't wait for a person."""
     graph = StateGraph(PipelineState, context_schema=RunContext)
     for name in STEPS:

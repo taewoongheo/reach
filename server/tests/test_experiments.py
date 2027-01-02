@@ -6,6 +6,7 @@ from pydantic import SecretStr
 from app.config import settings
 from app.making.production.pictures.shots import write_shots
 from app.making.production.voice import narration
+from app.making.ten_days.schema import Slot
 from app.making.ten_days.template import build_plan
 from tests.fakes import ScriptedModel, client
 from tests.pipeline_runs import BAD, GOOD, OPTIONS, start, work
@@ -122,7 +123,7 @@ async def test_one_scene_can_be_made_alone(api, service, monkeypatch):
     shots = await write_shots(client(ScriptedModel(EPISODE.model_dump())), PLAN, VOICE)
     voice = VOICE.model_dump(mode="json")
 
-    def only(*slots: str) -> dict:
+    def only(*slots: Slot) -> dict:
         return {"narration": voice, "shots": {slot: shots[slot].model_dump() for slot in slots}}
 
     tried = await experiment(api, "make_assets", only("day1_cue"))

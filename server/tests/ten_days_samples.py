@@ -1,9 +1,17 @@
 """The deadlift episode, which is the format's reference and must pass every rule."""
 
-from app.making.ten_days.schema import PlanDraft, SceneDraft, StuckPoint, StuckPointOptions
+from app.making.ten_days.schema import (
+    CameraAngle,
+    CameraHeight,
+    PlanDraft,
+    SceneDraft,
+    Shot,
+    StuckPoint,
+    StuckPointOptions,
+)
 
 
-def scene(line: str, shot: str, angle: str, height: str) -> SceneDraft:
+def scene(line: str, shot: Shot, angle: CameraAngle, height: CameraHeight) -> SceneDraft:
     return SceneDraft(
         line=line,
         meaning="뜻",

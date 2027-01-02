@@ -4,7 +4,8 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-from psycopg.rows import dict_row
+from psycopg import AsyncConnection
+from psycopg.rows import DictRow, dict_row
 from psycopg_pool import AsyncConnectionPool
 
 from app.config import settings
@@ -17,6 +18,7 @@ SCHEMA = "langgraph"
 async def open_checkpointer() -> AsyncIterator[AsyncPostgresSaver]:
     async with AsyncConnectionPool(
         settings.database_url.replace("postgresql+psycopg://", "postgresql://"),
+        connection_class=AsyncConnection[DictRow],
         kwargs={
             "autocommit": True,
             "row_factory": dict_row,

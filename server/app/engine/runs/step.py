@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -43,6 +44,10 @@ class RunContext:
 
     run_id: uuid.UUID
     llm: LLMClient
+
+
+# A graph whose steps get that context. The state is a different one in each graph.
+RunGraph = CompiledStateGraph[Any, RunContext, Any, Any]
 
 
 @dataclass(frozen=True)

@@ -3,6 +3,7 @@
 import json
 import re
 import tempfile
+from collections.abc import Sequence
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -33,12 +34,15 @@ class Pause:
     end: float
 
 
-def check_ready() -> None:
-    if settings.whisper_model is None or not settings.whisper_model.is_file():
+def check_ready() -> Path:
+    """The model that listens. It is an error when there is none."""
+    model = settings.whisper_model
+    if model is None or not model.is_file():
         raise ListeningError(
             "단어가 시작하는 시각을 찾을 Whisper 모델이 없습니다."
             " .env의 WHISPER_MODEL에 ggml 모델 파일의 경로를 적어 주세요"
         )
+    return model
 
 
 async def find_word_times(audio: Path, words: list[str]) -> list[float]:
@@ -52,7 +56,7 @@ async def find_word_times(audio: Path, words: list[str]) -> list[float]:
     return [_after_pause(at, pauses) for at in times]
 
 
-def match(words: list[str], heard: list[HeardWord]) -> list[float]:
+def match(words: Sequence[str], heard: list[HeardWord]) -> list[float]:
     """Give every word of the script a time, also the ones that were misheard.
 
     The script is known, so what was heard only has to say when. A misheard word gets its time from
@@ -91,7 +95,7 @@ def _after_pause(at: float, pauses: list[Pause]) -> float:
 
 
 async def _listen(wave: Path) -> list[HeardWord]:
-    model = settings.whisper_model
+    model = check_ready()
     preset = next((name for name in TIMING_PRESETS if name in model.name), "base")
     await _run(
         *(settings.whisper_command, "-m", model, "-f", wave, "-l", "en"),

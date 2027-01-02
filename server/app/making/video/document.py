@@ -136,7 +136,11 @@ class VideoDocument(Strict):
     @property
     def files(self) -> set[tuple[uuid.UUID, str]]:
         """The uploaded files the layers use, each with what it is used as, such as "image"."""
-        return {(layer.asset_id, layer.kind) for layer in self.layers if hasattr(layer, "asset_id")}
+        return {
+            (layer.asset_id, layer.kind)
+            for layer in self.layers
+            if isinstance(layer, MediaBase | ImageLayer)
+        }
 
     @model_validator(mode="after")
     def layers_are_consistent(self):

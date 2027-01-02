@@ -6,6 +6,7 @@ line begins. A scene without a picture gets a placeholder that says what should 
 
 import uuid
 from collections.abc import Iterator
+from typing import Literal, TypedDict
 
 from app.making.production.pictures.shots import LIT, Shot
 from app.making.production.voice.narration import Narration, SpokenLine
@@ -43,6 +44,23 @@ PICTURE_MIDDLE = HEIGHT / 2 + 120
 HIGHEST_PICTURE = 450
 
 
+class Timing(TypedDict):
+    """When a layer is on the screen, in frames."""
+
+    start: int
+    duration: int
+
+
+class Box(TypedDict):
+    """Where a picture is, and how it fills that place."""
+
+    x: float
+    y: float
+    width: float
+    height: float
+    fit: Literal["cover", "contain"]
+
+
 def assemble(
     plan: Plan,
     narration: Narration,
@@ -57,7 +75,7 @@ def assemble(
     # The voice begins a moment after the video, which must not begin with an empty room.
     starts, ends = [0, *later], [*later, round(narration.end * FPS)]
     for line, start, end in zip(narration.lines, starts, ends, strict=True):
-        timing = {"start": start, "duration": max(1, end - start)}
+        timing: Timing = {"start": start, "duration": max(1, end - start)}
         if line.is_card:
             layers.append(card(line, timing, cards))
             continue
@@ -85,7 +103,7 @@ def room_floor(duration: int) -> ShapeLayer:
     )
 
 
-def card(line: SpokenLine, timing: dict[str, int], element_id: uuid.UUID) -> TextLayer:
+def card(line: SpokenLine, timing: Timing, element_id: uuid.UUID) -> TextLayer:
     """ "Day one." is said while "Day" and "One" fill the screen."""
     return TextLayer(
         name=f"{line.slot} card",
@@ -102,7 +120,7 @@ def card(line: SpokenLine, timing: dict[str, int], element_id: uuid.UUID) -> Tex
     )
 
 
-def caption(line: SpokenLine, top: int, timing: dict[str, int], element_id: uuid.UUID) -> TextLayer:
+def caption(line: SpokenLine, top: int, timing: Timing, element_id: uuid.UUID) -> TextLayer:
     """One word at a time, each at the moment it is said."""
     longest = max(len(word) for word in line.words)
     size = min(CAPTION_SIZE, int(CAPTION_WIDTH / (longest * LETTER_WIDTH)))
@@ -129,25 +147,25 @@ def caption_top(slot: Slot, cut_edges: list[str]) -> int:
     return CAPTION_TOPS.get(slot, CAPTION_UNDER_THE_BODY if body_at_the_top else CAPTION_TOP)
 
 
-def picture(
-    slot: Slot, asset: AssetRow, box: dict[str, float | str], timing: dict[str, int]
-) -> Layer:
-    common = {"name": slot, "asset_id": asset.id, **box, **timing}
+def picture(slot: Slot, asset: AssetRow, box: Box, timing: Timing) -> Layer:
     if asset.kind == "image":
-        return ImageLayer(**common)
+        return ImageLayer(name=slot, asset_id=asset.id, **box, **timing)
     frames = frames_of(asset)
-    return VideoLayer(**common, source_frames=frames, loop=timing["duration"] > frames, volume=0)
+    loop = timing["duration"] > frames
+    return VideoLayer(
+        name=slot, asset_id=asset.id, **box, **timing, source_frames=frames, loop=loop, volume=0
+    )
 
 
-def place(asset: AssetRow, cut_edges: list[str]) -> dict[str, float | str]:
+def place(asset: AssetRow, cut_edges: list[str]) -> Box:
     """Where a picture goes. Where the body is cut, the picture must touch the edge of the screen.
 
     Otherwise a chest would end in the air.
     """
-    fills_the_screen = {"x": 0, "y": 0, "width": WIDTH, "height": HEIGHT, "fit": "cover"}
     if (asset.width, asset.height) == (WIDTH, HEIGHT) or {"top", "bottom"} <= set(cut_edges):
-        return fills_the_screen
+        return {"x": 0, "y": 0, "width": WIDTH, "height": HEIGHT, "fit": "cover"}
 
+    assert asset.width and asset.height  # only a sound has no size
     width = CUT_BODY_WIDTH if cut_edges else WIDTH
     height = width * asset.height / asset.width
     if "top" in cut_edges:
@@ -165,10 +183,11 @@ def voice(asset: AssetRow) -> AudioLayer:
 
 
 def frames_of(asset: AssetRow) -> int:
+    assert asset.duration_seconds is not None  # only a picture has no length
     return max(1, int(asset.duration_seconds * FPS))
 
 
-def placeholder(scene: Scene, timing: dict[str, int]) -> Iterator[Layer]:
+def placeholder(scene: Scene, timing: Timing) -> Iterator[Layer]:
     yield ShapeLayer(
         name=f"{scene.slot} panel",
         **timing,

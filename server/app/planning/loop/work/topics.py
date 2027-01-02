@@ -3,9 +3,8 @@
 import random
 import uuid
 from collections.abc import Mapping, Sequence
-from typing import Annotated
 
-from pydantic import BaseModel, Field, create_model
+from pydantic import BaseModel, conlist, create_model
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,6 +24,13 @@ class GivenAnswer(BaseModel):
     # The reason comes first, so that the answer follows from it.
     reason: str
     yes: bool
+
+
+class Judgement(BaseModel):
+    """The model gets a stricter version of this, with the number of topics and questions."""
+
+    # For each topic, the answer to every question.
+    topics: list[list[GivenAnswer]]
 
 
 async def had_their_turn(session: AsyncSession, newest: int) -> list[str]:
@@ -121,12 +127,11 @@ def rank(judged: Sequence[JudgedTopic]) -> list[JudgedTopic]:
     return [closest]
 
 
-def _judgement_about(topics: int, questions: int) -> type[BaseModel]:
+def _judgement_about(topics: int, questions: int) -> type[Judgement]:
     """An answer that leaves out a topic or a question doesn't fit, and is asked for again."""
-    answers = Annotated[list[GivenAnswer], Field(min_length=questions, max_length=questions)]
-    return create_model(
-        "Judgement", topics=(list[answers], Field(min_length=topics, max_length=topics))
-    )
+    answers = conlist(GivenAnswer, min_length=questions, max_length=questions)
+    of_all_topics = conlist(answers, min_length=topics, max_length=topics)
+    return create_model("Judgement", __base__=Judgement, topics=(of_all_topics, ...))
 
 
 def _with_materials(candidate: Candidate, texts: Mapping[int, str]) -> str:

@@ -1,0 +1,9 @@
+{
+  // Checks the types of the server: `uv run pyright` in server/, and Pylance in VS Code.
+  "include": ["server/app", "server/tests", "server/migrations"],
+  "extraPaths": ["server"],
+  "venvPath": "server",
+  "venv": ".venv",
+  "pythonVersion": "3.12",
+  "typeCheckingMode": "standard"
+}

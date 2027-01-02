@@ -13,7 +13,6 @@ from app.making.pipeline.api import views
 from app.making.pipeline.api.schema import (
     Board,
     Decision,
-    GraphEdge,
     LLMCallView,
     NewRun,
     PipelineGraph,
@@ -71,14 +70,12 @@ async def read_graph() -> PipelineGraph:
     """The steps in order, taken from the graph the worker runs so the picture is never stale."""
     graph = build_graph().get_graph()
     steps = [name for name in graph.nodes if name not in (START, END)]
-    return PipelineGraph(
-        steps=steps,
-        edges=[
-            GraphEdge(source=edge.source, target=edge.target)
-            for edge in graph.edges
-            if edge.source in steps and edge.target in steps
-        ],
-    )
+    edges = [
+        {"source": edge.source, "target": edge.target}
+        for edge in graph.edges
+        if edge.source in steps and edge.target in steps
+    ]
+    return PipelineGraph.model_validate({"steps": steps, "edges": edges})
 
 
 @router.get("/board")

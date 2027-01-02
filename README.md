@@ -144,8 +144,10 @@ Both are also in the API: `stop_after` in `POST /runs`, `POST /runs/{id}/go`, an
 The server tests need the database running. They use a separate database, `reach_test`.
 
 ```bash
-cd server && uv run pytest -n 4 && uv run ruff check . && uv run ruff format --check .
+cd server && uv run pytest -n 4 && uv run ruff check . && uv run ruff format --check . && uv run pyright
 ```
+
+`ruff` looks at the style and at common mistakes, and `pyright` at the types. VS Code shows the same type errors, because Pylance reads the same `pyrightconfig.json`.
 
 ```bash
 cd web && pnpm check

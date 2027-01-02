@@ -3,7 +3,7 @@ import logging
 import os
 import socket
 import uuid
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -23,7 +23,7 @@ async def _ignore(payload: Payload, reason: str) -> None:
 
 @dataclass(frozen=True)
 class JobHandler:
-    run: Callable[[Payload], Awaitable[None]]
+    run: Callable[[Payload], Coroutine[Any, Any, None]]
     # Called when the job ends without `run` finishing, so the feature can show what happened.
     on_failed: Callable[[Payload, str], Awaitable[None]] = _ignore
     on_cancelled: Callable[[Payload, str], Awaitable[None]] = _ignore
@@ -61,7 +61,7 @@ class Worker:
 
     async def _loop(self) -> None:
         # Shutting down cancels this task, but the running handler may swallow that. So ask.
-        while not asyncio.current_task().cancelling():
+        while not _is_shutting_down():
             try:
                 worked = await self.run_next()
             except Exception:
@@ -92,8 +92,8 @@ class Worker:
             await task
         except asyncio.CancelledError:
             await self._after_cancel(claim, handler)
-            if asyncio.current_task().cancelling():
-                raise  # the worker itself is shutting down
+            if _is_shutting_down():
+                raise
         except Exception as error:
             logger.exception("job %s (%s) failed", claim.job_id, claim.kind)
             await self._end(claim, handler.on_failed, "failed", str(error))
@@ -148,3 +148,9 @@ class Worker:
     async def _finish(self, claim: Claim, status: JobStatus, error: str | None = None) -> None:
         async with SessionLocal() as session:
             await queue.finish(session, claim, status, error)
+
+
+def _is_shutting_down() -> bool:
+    """Whether the worker itself was told to stop, and not only the job it is doing."""
+    task = asyncio.current_task()
+    return task is not None and task.cancelling() > 0

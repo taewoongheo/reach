@@ -18,7 +18,6 @@ from app.planning.loop.state import (
     Line,
     Material,
     PlanState,
-    PlanStepName,
     Problem,
 )
 from app.planning.loop.work import evidence, materials, script, topics
@@ -253,7 +252,8 @@ async def save_plan(given: SavePlanInput, context: StepContext) -> PlanState:
     return {"content_id": str(content_id)}
 
 
-STEPS: dict[PlanStepName, Step] = {
+# The names are those of `PlanStepName`.
+STEPS: dict[str, Step] = {
     "pick_format": Step(pick_format, PickFormatInput),
     "draw_materials": Step(draw_materials, DrawMaterialsInput),
     "propose_topics": Step(propose_topics, ProposeTopicsInput),

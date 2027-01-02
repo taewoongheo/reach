@@ -76,12 +76,11 @@ async def find_background_colour(source: Path) -> str:
             *("-i", source, "-filter_complex", FOUR_CORNERS, "-map", "[out]"),
             *("-frames:v", "1", "-f", "rawvideo", corners),
         )
-        colours = [tuple(pixel) for pixel in batched(corners.read_bytes(), 3)]
-    red, green, blue = max(colours, key=magenta)
+        red, green, blue = max(batched(corners.read_bytes(), 3), key=magenta)
     return f"{red:02X}{green:02X}{blue:02X}" if magenta((red, green, blue)) > 80 else "FF00FF"
 
 
-def magenta(colour: tuple[int, int, int]) -> int:
+def magenta(colour: tuple[int, ...]) -> int:
     red, green, blue = colour
     return min(red, blue) - green
 

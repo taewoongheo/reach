@@ -4,7 +4,7 @@ import uuid
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
-from langgraph.graph.state import CompiledStateGraph
+from langchain_core.runnables import RunnableConfig
 from langgraph.types import Command, StateSnapshot
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -13,7 +13,7 @@ from app.db import SessionLocal
 from app.engine.jobs.worker import JobHandler, Payload
 from app.engine.llm.client import LLMClient
 from app.engine.runs import store as runs
-from app.engine.runs.step import RunContext, Step, perform
+from app.engine.runs.step import RunContext, RunGraph, Step, perform
 from app.engine.runs.store import RunJob
 from app.tables import RunRow, RunStatus
 
@@ -27,8 +27,8 @@ class RunExecutor:
     def __init__(
         self,
         *,
-        pipeline: CompiledStateGraph,
-        plan_loop: CompiledStateGraph,
+        pipeline: RunGraph,
+        plan_loop: RunGraph,
         steps: Mapping[str, Step],
         abandon: Callable[[uuid.UUID], Awaitable[None]],
         llm: LLMClient,
@@ -55,13 +55,14 @@ class RunExecutor:
             await self._follow_graph(job, run)
 
     async def _try_step(self, job: RunJob, run: RunRow) -> None:
+        assert run.only_step and run.input is not None  # the table has both or neither
         await runs.mark(job, "running")
         await perform(self._steps, run.only_step, run.input, self._context(run))
         await runs.mark(job, "succeeded")
 
     async def _follow_graph(self, job: RunJob, run: RunRow) -> None:
         graph = self._pipeline if run.settings is None else self._plan_loop
-        config = {"configurable": {"thread_id": str(run.id)}}
+        config: RunnableConfig = {"configurable": {"thread_id": str(run.id)}}
         snapshot = await graph.aget_state(config)
 
         if needs_work(snapshot, job.decision):

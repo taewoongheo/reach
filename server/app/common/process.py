@@ -47,6 +47,7 @@ async def run_process(
         # A group of its own, so the programs it starts (Chrome, for the renderer) die with it.
         start_new_session=True,
     )
+    assert process.stdin and process.stdout and process.stderr  # there, because of the PIPEs
     try:
         async with asyncio.timeout(timeout):
             # Read both outputs while writing the input: a full pipe would stop the program.

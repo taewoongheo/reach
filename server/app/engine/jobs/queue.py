@@ -58,12 +58,12 @@ async def claim(session: AsyncSession, worker: str) -> Claim | None:
     job.status = "running"
     job.attempts += 1
     # A worker does several jobs at once, so its name alone doesn't tell two claims apart.
-    job.locked_by = f"{worker}:{uuid.uuid4().hex}"
+    job.locked_by = holder = f"{worker}:{uuid.uuid4().hex}"
     job.locked_until = func.now() + LEASE
     await session.commit()
     return Claim(
         job_id=job.id,
-        holder=job.locked_by,
+        holder=holder,
         kind=job.kind,
         payload=job.payload,
         attempts=job.attempts,

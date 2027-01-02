@@ -112,7 +112,7 @@ def _newest_shown(steps: Iterable[RunStepRow]) -> list[dict[str, Any]] | None:
     """The last script of a run that passed its check. The others were never shown to anyone."""
     written = shown = None
     for step in steps:
-        if step.status != "succeeded":
+        if step.status != "succeeded" or step.output is None:
             continue
         if step.name == "write_script":
             written = step.output["script"]

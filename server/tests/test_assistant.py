@@ -27,6 +27,7 @@ from app.making.video.commands import (
 from app.making.video.document import TextLayer, VideoDocument
 from app.tables import LLMCallRow
 from tests import fakes
+from tests.video_samples import texts
 
 
 async def call_tool(token: str, name: str, arguments: dict) -> dict:
@@ -123,6 +124,7 @@ async def test_stopping_a_request_stops_the_model_and_changes_nothing(client, se
 
         async def work(self, *, tools, on_event, **request):
             draft = drafts.find_draft(tools.token)
+            assert draft
             draft.document = VideoDocument()
             on_event(TextWritten(text="working"))
             try:
@@ -204,15 +206,15 @@ def test_a_new_look_goes_to_all_copies_but_a_new_text_does_not():
     before = captions("one", "two", "three")
     one, two, three = (layer.id for layer in before.layers)
     linked = apply(before, [CopyLayer(type="copy_layer", layer_id=one, changes={"start": 200})])
-    copy = linked.layers[-1]
-    assert (copy.start, copy.text) == (200, before.layers[0].text)
+    [original, *_], [*_, copy] = texts(before.layers), texts(linked.layers)
+    assert (copy.start, copy.text) == (200, original.text)
 
     look = {"color": "#FF0000", "font_size": 90, "text": "new"}
     changed = apply(linked, [UpdateLayers(type="update_layers", layer_ids=[one], changes=look)])
-    colors = {layer.id: (layer.color, layer.font_size) for layer in changed.layers}
+    colors = {layer.id: (layer.color, layer.font_size) for layer in texts(changed.layers)}
     assert colors[one] == colors[copy.id] == ("#FF0000", 90)
     assert colors[two] == colors[three] != colors[one]
-    assert changed.layers[-1].text == before.layers[0].text
+    assert texts(changed.layers)[-1].text == original.text
 
 
 def test_a_copy_can_be_changed_on_its_own():
@@ -221,16 +223,22 @@ def test_a_copy_can_be_changed_on_its_own():
     linked = apply(before, [CopyLayer(type="copy_layer", layer_id=one)])
     copy = linked.layers[-1].id
 
-    def paint(document, color, **options):
-        changes = {"color": color}
-        command = {"type": "update_layers", "layer_ids": [copy], "changes": changes, **options}
-        return apply(document, [UpdateLayers(**command)])
+    def paint(document: VideoDocument, color: str, only_these: bool = False) -> VideoDocument:
+        command = UpdateLayers(
+            type="update_layers",
+            layer_ids=[copy],
+            changes={"color": color},
+            only_these=only_these,
+        )
+        return apply(document, [command])
+
+    def colors(document: VideoDocument) -> list[str]:
+        return [layer.color for layer in texts(document.layers)]
 
     alone = paint(linked, "#FF0000", only_these=True)
-    assert alone.layers[-1].color == "#FF0000"
-    assert alone.layers[0].color == before.layers[0].color
+    assert colors(alone) == [*colors(before), "#FF0000"]
     # From now on they have nothing to do with each other.
-    assert paint(alone, "#00FF00").layers[0].color == before.layers[0].color
+    assert colors(paint(alone, "#00FF00")) == [*colors(before), "#00FF00"]
 
 
 def test_the_model_learns_what_changed_besides_the_layer_it_named():

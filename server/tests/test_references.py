@@ -75,6 +75,7 @@ def test_a_paper_without_an_abstract_is_left_out():
     assert paper.url == "https://pubmed.ncbi.nlm.nih.gov/42"
     assert paper.title == "Drop sets and triceps growth"
     assert paper.abstract == "METHODS: 16 men. RESULTS: It grew 10%."
+    assert paper.published_at
     assert (paper.published_at.year, paper.published_at.month) == (2024, 3)
 
 

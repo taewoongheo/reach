@@ -1,7 +1,6 @@
 import asyncio
 import base64
 import json
-from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -9,7 +8,7 @@ import httpx
 from app.engine.llm.client import LLMClient
 from app.engine.llm.model import Completion, Usage
 
-Answer = dict[str, Any] | Exception | Callable[[], Any]
+Answer = dict[str, Any] | Exception
 
 
 class ScriptedModel:

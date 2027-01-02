@@ -318,7 +318,7 @@ async def test_a_run_keeps_exploring_when_it_draws_again(session, library):
     await session.commit()
     context = StepContext(run_id=run.id, step_id=uuid.uuid4(), llm=client(ScriptedModel()))
     given = DrawMaterialsInput(settings=PlanSettings(explore_every=100), is_exploration=True)
-    assert (await draw_materials(given, context))["is_exploration"] is True
+    assert (await draw_materials(given, context)).get("is_exploration") is True
 
 
 async def test_proven_materials_come_from_hits(session, library):
@@ -403,7 +403,7 @@ def test_a_good_script_has_no_problem():
 
 def test_a_script_without_a_result_gives_up_its_topic():
     problem = problem_with("양쪽 숫자가 없음", result=None)
-    assert not problem.can_be_fixed
+    assert problem and not problem.can_be_fixed
     assert problem.message == "양쪽 숫자가 없음"
 
 
@@ -425,7 +425,7 @@ def test_a_script_without_a_result_gives_up_its_topic():
 )
 def test_what_can_be_fixed_is_named(changes, message):
     problem = problem_with(**changes)
-    assert problem.can_be_fixed
+    assert problem and problem.can_be_fixed
     assert message in problem.message
 
 
@@ -461,7 +461,10 @@ def test_how_many_times_more_follows_from_both_numbers_or_the_source(line, sourc
 )
 def test_the_hook_promises_what_the_result_gives(hook, holds):
     problem = problem_with(hook=(hook, []))
-    assert problem is None if holds else "hook says" in problem.message
+    if holds:
+        assert problem is None
+    else:
+        assert problem and "hook says" in problem.message
 
 
 def test_the_hook_is_compared_with_the_numbers_before_rounding():
@@ -469,7 +472,7 @@ def test_the_hook_is_compared_with_the_numbers_before_rounding():
     changes = {"result": ("Full reps, plus 4%. Bottom half, plus 8.", [3]), "sides": None}
     assert problem_with(found=found, hook=("It grew 70% more.", []), **changes) is None
     problem = problem_with(found=found, hook=("It grew twice as much.", []), **changes)
-    assert 'hook says "twice"' in problem.message
+    assert problem and 'hook says "twice"' in problem.message
 
 
 def test_the_result_may_give_the_ratio_itself():
@@ -483,7 +486,7 @@ def test_every_part_is_one_line():
     good = [Line(slot=slot, text=text, evidence=used) for slot, (text, used) in LINES.items()]
     hidden = Line(slot="result", text="Plus 999%.", evidence=[])
     problem = script.check(COMPARISON, [hidden, *good], EVIDENCE, None)
-    assert problem.can_be_fixed
+    assert problem and problem.can_be_fixed
     assert "result is there 2 times" in problem.message
 
 

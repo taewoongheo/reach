@@ -6,6 +6,7 @@ from app.making.slideshow.document import (
     ShapePlacement,
     SlideDocument,
     TextElement,
+    TextStyle,
     resolved_style,
 )
 
@@ -78,6 +79,7 @@ def test_style_layers_apply_defaults_then_element_then_slide():
     on_s1 = resolved_style(title, document.slides[0].placements[1])
     on_s2 = resolved_style(title, document.slides[1].placements[0])
 
+    assert isinstance(on_s1, TextStyle) and isinstance(on_s2, TextStyle)
     assert on_s1.font_family == "inter"  # kind default
     assert on_s1.font_size == 64  # element
     assert on_s1.shadow == Shadow()  # element turned the shadow on

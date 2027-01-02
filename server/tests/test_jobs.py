@@ -54,7 +54,7 @@ async def test_a_job_whose_worker_died_goes_to_another(session):
 
     await let_lease_run_out(session, job)
     taken = await queue.claim(session, "second")
-    assert taken.job_id == job.id
+    assert taken and taken.job_id == job.id
     assert taken.attempts == 2
 
 
@@ -64,6 +64,7 @@ async def test_a_lost_lease_gives_no_right_to_the_job(session):
     lost = await queue.claim(session, "worker")
     await let_lease_run_out(session, job)
     current = await queue.claim(session, "worker")
+    assert lost and current
 
     assert await queue.extend_lease(session, lost) is False
     await queue.finish(session, lost, "done")

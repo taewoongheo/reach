@@ -31,6 +31,10 @@ async def lifespan(app: FastAPI):
         yield
 
 
+own_host = urlsplit(settings.api_url).hostname
+if own_host is None:
+    raise ValueError(f"API_URL needs a host, such as http://localhost:8000: {settings.api_url}")
+
 app = FastAPI(title="reach", lifespan=lifespan)
 
 
@@ -51,9 +55,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 # A site can point its own name at 127.0.0.1. Its requests still carry that name as the host.
-app.add_middleware(
-    TrustedHostMiddleware, allowed_hosts=[urlsplit(settings.api_url).hostname, "127.0.0.1"]
-)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=[own_host, "127.0.0.1"])
 
 app.include_router(pipeline_router)
 app.include_router(experiments_router)

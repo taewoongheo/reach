@@ -134,8 +134,10 @@ async def cancel(session: AsyncSession, run_id: uuid.UUID) -> bool:
     run = await session.scalar(select(RunRow).where(RunRow.id == run_id).with_for_update())
     if run is None or run.status not in ACTIVE:
         return False
-    nobody_is_working = run.status in ("waiting", "paused") or await queue.cancel(
-        session, run.job_id
+    nobody_is_working = (
+        run.status in ("waiting", "paused")
+        or run.job_id is None
+        or await queue.cancel(session, run.job_id)
     )
     if nobody_is_working:
         await _settle(session, run_id, "cancelled")
@@ -185,7 +187,7 @@ async def finish_step(step_id: uuid.UUID, output: dict[str, Any]) -> None:
         await session.commit()
 
 
-def _last_finished_step(run_id: uuid.UUID) -> Select[tuple[str]]:
+def _last_finished_step(run_id: uuid.UUID) -> Select[str]:
     return (
         select(RunStepRow.name)
         .where(RunStepRow.run_id == run_id, RunStepRow.status == "succeeded")

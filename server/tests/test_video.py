@@ -17,7 +17,7 @@ from app.making.video.rendering import renders
 from app.making.video.rendering.renderer import RenderError, render_frames, render_mp4
 from app.tables import AssetRow
 from tests.ten_days_samples import DEADLIFT
-from tests.video_samples import document
+from tests.video_samples import document, texts
 
 
 def text_of(video: dict) -> str:
@@ -87,7 +87,9 @@ async def test_a_layer_can_only_show_a_file_that_was_uploaded(client, session, v
 
 def test_an_edit_with_a_misspelled_field_is_refused():
     with pytest.raises(ValidationError, match="font_siz"):
-        TextLayer(name="a", duration=1, width=1, height=1, text="", font_siz=20)
+        TextLayer.model_validate(
+            {"name": "a", "duration": 1, "width": 1, "height": 1, "text": "", "font_siz": 20}
+        )
 
 
 def test_a_video_layer_cannot_outlast_its_file():
@@ -106,8 +108,8 @@ def first_edit(pictures=None, files=None, shots=None, voice=None) -> VideoDocume
 
 def test_the_first_edit_has_every_scene_and_card_without_gaps():
     result = first_edit()
-    captions = [layer for layer in result.layers if layer.name.endswith(" caption")]
-    cards = [layer for layer in result.layers if layer.name.endswith(" card")]
+    captions = texts(layer for layer in result.layers if layer.name.endswith(" caption"))
+    cards = texts(layer for layer in result.layers if layer.name.endswith(" card"))
     assert len(captions) == 11
     assert [layer.text for layer in cards] == ["Day\nOne", "Day\nThree", "Day\nSix", "Day\nTen"]
 
@@ -121,13 +123,13 @@ def test_the_first_edit_has_every_scene_and_card_without_gaps():
 
 def test_captions_show_each_word_when_it_is_said():
     result = first_edit()
-    [hook] = [layer for layer in result.layers if layer.name == "hook caption"]
+    captions = texts(layer for layer in result.layers if layer.name.endswith(" caption"))
+    [hook] = [layer for layer in captions if layer.name == "hook caption"]
     # Six words, 3.1 a second.
     assert hook.word_starts == [0, 10, 19, 29, 39, 48]
     assert all(
         len(layer.word_starts) == len(layer.text.split()) and layer.word_starts[0] == 0
-        for layer in result.layers
-        if layer.name.endswith(" caption")
+        for layer in captions
     )
 
 
@@ -137,8 +139,8 @@ def test_pictures_and_voice_are_put_in_their_place():
             id=uuid.uuid4(), kind=kind, width=width, height=height, duration_seconds=seconds
         )
 
-    def shot(*cut_edges) -> Shot:
-        return Shot(form="image", prompt="", ratio="1:1", cut_edges=cut_edges)
+    def shot(*cut_edges: str) -> Shot:
+        return Shot(form="image", prompt="", ratio="1:1", cut_edges=list(cut_edges))
 
     pictures = {
         "hook": file("video", 720, 960, 1),
@@ -166,17 +168,22 @@ def test_pictures_and_voice_are_put_in_their_place():
     )
     layers = {layer.name: layer for layer in result.layers}
 
-    assert (layers["hook"].start, layers["hook caption"].word_starts[0]) == (0, 3)
+    hook, learning = layers["hook"], layers["day6_learning"]
+    assert isinstance(hook, VideoLayer) and isinstance(learning, VideoLayer)
+    [hook_caption] = texts([layers["hook caption"]])
+    assert (hook.start, hook_caption.word_starts[0]) == (0, 3)
     # One second of film for a scene of about two.
-    assert (layers["hook"].loop, layers["hook"].width, layers["hook"].height) == (True, 1080, 1440)
-    assert not layers["day6_learning"].loop
+    assert (hook.loop, hook.width, hook.height) == (True, 1080, 1440)
+    assert not learning.loop
     assert layers["day1_problem"].y + layers["day1_problem"].height / 2 == 1080
     # Where the body is cut, the picture touches the edge of the screen.
     assert layers["day1_cue"].y + layers["day1_cue"].height == result.height
-    assert layers["day6_learning"].y == 0
+    assert learning.y == 0
     assert layers["day6_learning caption"].y > 1300
     for name in ("day6_muscle", "cta_start"):
-        assert (layers[name].width, layers[name].height, layers[name].fit) == (1080, 1920, "cover")
+        full = layers[name]
+        assert isinstance(full, ImageLayer)
+        assert (full.width, full.height, full.fit) == (1080, 1920, "cover")
     assert layers["voice"].duration == 30 * FPS
 
 

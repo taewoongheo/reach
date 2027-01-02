@@ -79,7 +79,8 @@ def describe_changes(before: VideoDocument, after: VideoDocument) -> str:
 
 def current_draft(context: Context) -> Draft:
     """Find the draft this call is about, from the token that came with it."""
-    header = context.request_context.request.headers.get("authorization", "")
+    request = context.request_context.request
+    header = request.headers.get("authorization", "") if request else ""
     draft = drafts.find_draft(header.removeprefix("Bearer "))
     if draft is None:
         raise ToolError("this request is over")

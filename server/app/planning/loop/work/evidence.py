@@ -1,6 +1,7 @@
 """Finds what the script is made of: one query per search of the format, and what it brings."""
 
 import uuid
+from typing import Any
 
 from pydantic import BaseModel, create_model
 from sqlalchemy import select
@@ -83,7 +84,8 @@ async def _with_sources(
 
 
 def _queries_for(format: Format) -> type[BaseModel]:
-    return create_model("Queries", **{search.name: (str, ...) for search in format.searches})
+    fields: dict[str, Any] = {search.name: (str, ...) for search in format.searches}
+    return create_model("Queries", **fields)
 
 
 def _describe(search: Search) -> str:

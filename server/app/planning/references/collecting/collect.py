@@ -72,7 +72,7 @@ async def collect_comments() -> None:
     log.info("comments of %s posts", len(sources))
 
 
-def _worth_their_comments() -> Select[tuple[SourceRow]]:
+def _worth_their_comments() -> Select[SourceRow]:
     """Posts that people reacted to more than usual, and everything of the account we learn from."""
     results = performances().subquery()
     return (
