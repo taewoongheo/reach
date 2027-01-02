@@ -93,7 +93,7 @@ class ContentRow(Base):
 
     @property
     def plan_run_id(self) -> uuid.UUID | None:
-        """The plan loop it came from."""
+        """The plan run it came from."""
         return self.plan.run_id if self.plan else None
 
     @property
@@ -125,7 +125,7 @@ class PostRow(Base):
 
 
 class RunRow(Base):
-    """One pass of a content through the pipeline, an experiment with one step, or a plan loop.
+    """One pass of a content through the pipeline, an experiment with one step, or a plan run.
 
     "waiting" means a person has to decide, and "paused" that it got as far as it was told to go.
     """
@@ -134,7 +134,7 @@ class RunRow(Base):
     __table_args__ = (
         # The order of the history page. The id decides between runs of the same moment.
         Index("ix_runs_created_at_id", "created_at", "id"),
-        # A content, an experiment, or the settings of a plan loop: a run has exactly one of them.
+        # A content, an experiment, or the settings of a plan run: a run has exactly one of them.
         CheckConstraint("num_nonnulls(content_id, only_step, settings) = 1", name="runs_kind"),
         CheckConstraint("(only_step IS NULL) = (input IS NULL)", name="runs_experiment"),
     )
@@ -144,7 +144,7 @@ class RunRow(Base):
     # An experiment has no content, but the step it runs and the state it gives to that step.
     only_step: Mapped[str | None]
     input: Mapped[dict[str, Any] | None]
-    # The plan loop looks for a topic by itself. These are the values it was told to work with.
+    # A plan run looks for a topic by itself. These are the values it was told to work with.
     settings: Mapped[dict[str, Any] | None]
     # The step after which the run pauses.
     stop_after: Mapped[str | None]
@@ -161,7 +161,7 @@ class RunRow(Base):
 
     @property
     def exercise(self) -> str:
-        """Empty for a plan loop, and for an experiment with a step that doesn't need to know it."""
+        """Empty for a plan run, and for an experiment with a step that doesn't need to know it."""
         if self.content:
             return self.content.exercise or ""
         given = self.input or {}

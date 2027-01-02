@@ -1,7 +1,7 @@
 """Measures how well a search finds what the script needs, to choose between the methods.
 
 A case is a topic with the source it was taken from. The query is written from the topic alone,
-without the source, just as in the plan loop. A search is good when facts of that source come up.
+without the source, just as in a plan run. A search is good when facts of that source come up.
 """
 
 import json
@@ -18,8 +18,8 @@ from app.config import settings
 from app.db import SessionLocal
 from app.engine.llm.client import LLMClient
 from app.engine.llm.prompts import load_prompt
+from app.planning.draft.work import evidence
 from app.planning.formats.schema import Format
-from app.planning.loop.work import evidence
 from app.planning.references.searching import search
 from app.tables import FactRow, SourceRow
 

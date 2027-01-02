@@ -1,4 +1,4 @@
-"""Every number of the plan loop that changes what comes out. Each run keeps the ones it used."""
+"""Every number that changes what comes out of a plan run. Each run keeps the ones it used."""
 
 from typing import Annotated
 

@@ -1,4 +1,4 @@
-"""The prompts of the plan loop. Each is a file in this folder."""
+"""The prompts of a plan run. Each is a file in this folder."""
 
 import json
 from collections.abc import Iterable

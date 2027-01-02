@@ -19,14 +19,14 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 
 from app.engine.runs.step import RunContext, RunGraph, node_of
-from app.planning.loop.state import PlanState
-from app.planning.loop.steps import STEPS
+from app.planning.draft.state import PlanState
+from app.planning.draft.steps import STEPS
 
 # A script that is still wrong after this many tries won't get better. Its topic has to go.
 MAX_WRITES = 3
 
 
-def build_plan_loop(checkpointer: BaseCheckpointSaver | None = None) -> RunGraph:
+def build_plan_graph(checkpointer: BaseCheckpointSaver | None = None) -> RunGraph:
     """Without a checkpointer the graph can be looked at, but it can't wait for a person."""
     graph = StateGraph(PlanState, context_schema=RunContext)
     for name in STEPS:

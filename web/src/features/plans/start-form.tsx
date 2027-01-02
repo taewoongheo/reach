@@ -21,7 +21,7 @@ const METHODS: Record<PlanSettings["search_method"], string> = {
   rerank: "뜻 + 같은 단어 + 다시 읽기",
 };
 
-/** Starts a plan loop. Whoever wants to can change its numbers first. */
+/** Starts a plan run. Whoever wants to can change its numbers first. */
 export function StartForm() {
   const router = useRouter();
   const { data: options, error } = usePlanOptions();

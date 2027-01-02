@@ -19,7 +19,7 @@ from app.tables import RunRow, RunStatus
 
 
 class RunExecutor:
-    """Runs both graphs: the one that makes a video, and the plan loop.
+    """Runs both graphs: the one that makes a video, and the one that plans it.
 
     It is given them, and imports neither. So it knows how a run moves, and not what it makes.
     """
@@ -28,14 +28,14 @@ class RunExecutor:
         self,
         *,
         pipeline: RunGraph,
-        plan_loop: RunGraph,
+        plan_graph: RunGraph,
         steps: Mapping[str, Step],
         abandon: Callable[[uuid.UUID], Awaitable[None]],
         llm: LLMClient,
     ) -> None:
         """`steps` can be tried alone. `abandon` closes what a run that stopped had begun."""
         self._pipeline = pipeline
-        self._plan_loop = plan_loop
+        self._plan_graph = plan_graph
         self._steps = steps
         self._abandon = abandon
         self._llm = llm
@@ -61,7 +61,7 @@ class RunExecutor:
         await runs.mark(job, "succeeded")
 
     async def _follow_graph(self, job: RunJob, run: RunRow) -> None:
-        graph = self._pipeline if run.settings is None else self._plan_loop
+        graph = self._pipeline if run.settings is None else self._plan_graph
         config: RunnableConfig = {"configurable": {"thread_id": str(run.id)}}
         snapshot = await graph.aget_state(config)
 

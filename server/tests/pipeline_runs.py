@@ -6,7 +6,7 @@ from app.engine.runs.checkpoints import open_checkpointer
 from app.engine.runs.executor import RunExecutor
 from app.making.pipeline.graph import build_graph
 from app.making.pipeline.steps import STEPS, abandon
-from app.planning.loop.graph import build_plan_loop
+from app.planning.draft.graph import build_plan_graph
 from tests.fakes import client
 from tests.production_samples import EPISODE
 from tests.ten_days_samples import DEADLIFT, STUCK_POINTS
@@ -49,7 +49,7 @@ async def work(model) -> None:
 def new_worker(checkpointer, model, **options) -> Worker:
     executor = RunExecutor(
         pipeline=build_graph(checkpointer),
-        plan_loop=build_plan_loop(checkpointer),
+        plan_graph=build_plan_graph(checkpointer),
         steps=STEPS,
         abandon=abandon,
         llm=client(model),

@@ -60,7 +60,7 @@ async def start_experiment(session: AsyncSession, step: str, state: dict[str, An
     return run
 
 
-async def start_plan_loop(session: AsyncSession, settings: dict[str, Any]) -> RunRow:
+async def start_plan_run(session: AsyncSession, settings: dict[str, Any]) -> RunRow:
     """Look for a topic and write a script about it. It becomes a content once it is approved."""
     run = RunRow(id=uuid.uuid4(), settings=settings)
     session.add(run)
@@ -100,7 +100,7 @@ async def go_until(session: AsyncSession, run_id: uuid.UUID, step: str | None) -
     """Say after which step the run pauses, or None for not at all. A run that stopped goes on.
 
     Return False when it is over, when the step is the one it just finished, or when it is an
-    experiment or a plan loop. Those can't be paused.
+    experiment or a plan run. Those can't be paused.
     """
     run = await session.scalar(select(RunRow).where(RunRow.id == run_id).with_for_update())
     if run is None or run.content_id is None or run.status == "succeeded":

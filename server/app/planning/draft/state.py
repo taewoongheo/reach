@@ -1,4 +1,4 @@
-"""What the steps of the plan loop hand to each other."""
+"""What the steps of a plan run hand to each other."""
 
 import uuid
 from typing import Any, Literal, TypedDict

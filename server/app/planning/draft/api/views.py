@@ -1,4 +1,4 @@
-"""Puts together what the API shows about plan loops, from the rows of their steps."""
+"""Puts together what the API shows about plan runs, from the rows of their steps."""
 
 import uuid
 from typing import Any
@@ -8,9 +8,9 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.engine.runs.views import latest_results, step_views
-from app.planning.loop.api.schema import PlanRun, PlanRunDetail
-from app.planning.loop.settings import PlanSettings
-from app.planning.loop.state import PlanStepName
+from app.planning.draft.api.schema import PlanRun, PlanRunDetail
+from app.planning.draft.settings import PlanSettings
+from app.planning.draft.state import PlanStepName
 from app.tables import RunRow, RunStepRow
 
 

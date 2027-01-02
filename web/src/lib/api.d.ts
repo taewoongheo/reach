@@ -256,13 +256,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List Plan Loops
+         * List Plan Runs
          * @description The newest first, and behind them all older ones that still wait for a decision.
          */
-        get: operations["list_plan_loops_plans_get"];
+        get: operations["list_plan_runs_plans_get"];
         put?: never;
-        /** Create Plan Loop */
-        post: operations["create_plan_loop_plans_post"];
+        /** Create Plan Run */
+        post: operations["create_plan_run_plans_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -276,8 +276,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Plan Loop */
-        get: operations["read_plan_loop_plans__id__get"];
+        /** Read Plan Run */
+        get: operations["read_plan_run_plans__id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1339,7 +1339,7 @@ export interface components {
         };
         /**
          * PlanOptions
-         * @description What a person can change before a plan loop starts.
+         * @description What a person can change before a plan run starts.
          */
         PlanOptions: {
             defaults: components["schemas"]["PlanSettings"];
@@ -2054,6 +2054,8 @@ export interface components {
              * @default false
              */
             is_fact: boolean;
+            /** Sums Up */
+            sums_up?: string | null;
         };
         /** SpokenLine */
         SpokenLine: {
@@ -2995,7 +2997,7 @@ export interface operations {
             };
         };
     };
-    list_plan_loops_plans_get: {
+    list_plan_runs_plans_get: {
         parameters: {
             query?: {
                 limit?: number;
@@ -3026,7 +3028,7 @@ export interface operations {
             };
         };
     };
-    create_plan_loop_plans_post: {
+    create_plan_run_plans_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -3059,7 +3061,7 @@ export interface operations {
             };
         };
     };
-    read_plan_loop_plans__id__get: {
+    read_plan_run_plans__id__get: {
         parameters: {
             query?: never;
             header?: never;

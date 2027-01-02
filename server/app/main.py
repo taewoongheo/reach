@@ -16,7 +16,7 @@ from app.making.pipeline.api.experiments import router as experiments_router
 from app.making.pipeline.api.routes import router as pipeline_router
 from app.making.slideshow.routes import router as slideshow_router
 from app.making.video.routes import router as video_router
-from app.planning.loop.api.routes import router as plan_loop_router
+from app.planning.draft.api.routes import router as plan_router
 
 # Stateless: every tool call carries its own token, so the server has no sessions to keep.
 tool_app = tool_server.streamable_http_app(
@@ -59,7 +59,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=[own_host, "127.0.0.1"])
 
 app.include_router(pipeline_router)
 app.include_router(experiments_router)
-app.include_router(plan_loop_router)
+app.include_router(plan_router)
 app.include_router(video_router)
 app.include_router(contents_router)
 app.include_router(posts_router)

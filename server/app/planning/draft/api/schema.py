@@ -1,4 +1,4 @@
-"""What the API takes and says about a plan loop."""
+"""What the API takes and says about a plan run."""
 
 import uuid
 from datetime import datetime
@@ -7,14 +7,14 @@ from typing import Literal, Self
 from pydantic import BaseModel, Field, model_validator
 
 from app.engine.runs.views import StepView
+from app.planning.draft.settings import PlanSettings
+from app.planning.draft.state import Evidence, JudgedTopic, Line, Material, Problem
 from app.planning.formats.schema import Format
-from app.planning.loop.settings import PlanSettings
-from app.planning.loop.state import Evidence, JudgedTopic, Line, Material, Problem
 from app.tables import RunStatus
 
 
 class PlanOptions(BaseModel):
-    """What a person can change before a plan loop starts."""
+    """What a person can change before a plan run starts."""
 
     defaults: PlanSettings
     format: Format

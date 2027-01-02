@@ -82,7 +82,7 @@ async def add_facts(session: AsyncSession, source: SourceRow, *texts: str) -> No
 
 
 async def fill_library(session: AsyncSession) -> SourceRow:
-    """Everything a plan loop needs. Returns the video that was a hit."""
+    """Everything a plan run needs. Returns the video that was a hit."""
     await formats.save_built_in(session)
     [format_id] = await formats.load_all(session)
     sources = await add_account(session, [100] * 11 + [1000])

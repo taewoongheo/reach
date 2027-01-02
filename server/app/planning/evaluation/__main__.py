@@ -1,4 +1,4 @@
-"""Measures the plan loop: `python -m app.planning.evaluation <command>`.
+"""Measures what a plan run finds and writes: `python -m app.planning.evaluation <command>`.
 
 search    compare the ways to search, with the saved cases
 cases     make new cases from random sources (uses the language model)

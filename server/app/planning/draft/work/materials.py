@@ -5,8 +5,8 @@ import uuid
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.planning.loop.settings import PlanSettings
-from app.planning.loop.state import Material
+from app.planning.draft.settings import PlanSettings
+from app.planning.draft.state import Material
 from app.planning.references.performance import performances
 from app.tables import CommentRow, FactRow, RunRow, SourceRow
 
@@ -17,10 +17,10 @@ TOP_COMMENTS = 3
 async def has_to_explore(session: AsyncSession, run_id: uuid.UUID, every: int) -> bool:
     """Every so many runs it is time to explore."""
     this_run = select(RunRow.created_at).where(RunRow.id == run_id).scalar_subquery()
-    plan_loops = select(func.count()).where(
+    plan_runs = select(func.count()).where(
         RunRow.settings.is_not(None), RunRow.created_at <= this_run
     )
-    return (await session.scalars(plan_loops)).one() % every == 0
+    return (await session.scalars(plan_runs)).one() % every == 0
 
 
 async def draw_proven(session: AsyncSession, settings: PlanSettings) -> list[Material]:

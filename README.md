@@ -12,7 +12,7 @@ reach/
 │     ├─ main.py       The API
 │     ├─ worker.py     The process that does the long work
 │     ├─ planning/     What to make
-│     │  ├─ loop/        From what others published to a topic and a script: the steps and their order
+│     │  ├─ draft/       From what others published to a topic and a script: the steps and their order
 │     │  ├─ references/  Videos, comments and studies of others: collecting, reading, searching
 │     │  ├─ formats/     Kinds of video that are made again and again, described as data
 │     │  └─ evaluation/  How good the search and the scripts are
@@ -70,7 +70,7 @@ This starts PostgreSQL in Docker, applies pending migrations, and runs the API o
 
 Settings are listed in `server/app/config.py`. Override them with environment variables or a `.env` file in the repository root.
 
-## The plan loop
+## Plan runs
 
 "기획" in the menu looks for a topic by itself and writes a script about it. Nobody types a topic.
 

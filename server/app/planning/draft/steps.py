@@ -1,4 +1,4 @@
-"""The steps of the plan loop. Each takes its input and returns what it changes in the state."""
+"""The steps of a plan run. Each takes its input and returns what it changes in the state."""
 
 import uuid
 from typing import Any
@@ -8,10 +8,8 @@ from sqlalchemy import select
 
 from app.db import SessionLocal
 from app.engine.runs.step import Step, StepContext, StepError, StepInput
-from app.planning.formats import store as formats
-from app.planning.formats.schema import Format
-from app.planning.loop.settings import PlanSettings
-from app.planning.loop.state import (
+from app.planning.draft.settings import PlanSettings
+from app.planning.draft.state import (
     Candidate,
     Evidence,
     JudgedTopic,
@@ -20,7 +18,9 @@ from app.planning.loop.state import (
     PlanState,
     Problem,
 )
-from app.planning.loop.work import evidence, materials, script, topics
+from app.planning.draft.work import evidence, materials, script, topics
+from app.planning.formats import store as formats
+from app.planning.formats.schema import Format
 from app.tables import ContentRow, PlanRow
 
 # After this many draws without a usable topic, something is wrong with the data or the settings.

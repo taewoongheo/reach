@@ -12,7 +12,7 @@ from app.engine.runs.executor import RunExecutor
 from app.making.pipeline.graph import build_graph
 from app.making.pipeline.steps import STEPS, abandon
 from app.making.video.rendering import renders
-from app.planning.loop.graph import build_plan_loop
+from app.planning.draft.graph import build_plan_graph
 
 
 async def main() -> None:
@@ -20,7 +20,7 @@ async def main() -> None:
     async with open_checkpointer() as checkpointer:
         executor = RunExecutor(
             pipeline=build_graph(checkpointer),
-            plan_loop=build_plan_loop(checkpointer),
+            plan_graph=build_plan_graph(checkpointer),
             steps=STEPS,
             abandon=abandon,
             llm=llm,

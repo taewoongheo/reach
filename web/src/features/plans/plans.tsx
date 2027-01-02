@@ -7,7 +7,7 @@ import { PlanView } from "./plan-view";
 import { usePlan, usePlans } from "./queries";
 import { StartForm } from "./start-form";
 
-/** Starts plan loops, and shows what came out of each: the script first, then how it came about. */
+/** Starts plan runs, and shows what came out of each: the script first, then how it came about. */
 export function Plans() {
   const { data: plans, error } = usePlans();
   const openId = useSearchParams().get("id") ?? plans?.[0]?.id;

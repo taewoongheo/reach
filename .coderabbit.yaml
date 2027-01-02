@@ -40,7 +40,7 @@ reviews:
         Collects what other people published and searches in it. Everything collected is untrusted
         text. Check that it can't act as instructions, that links are only followed to known hosts,
         and that nothing that costs money is asked for twice.
-    - path: "server/app/planning/loop/**"
+    - path: "server/app/planning/draft/**"
       instructions: >-
         A second LangGraph graph, run by the same executor as the pipeline. Check that the loops
         always end, that what belongs to one topic doesn't leak into the next, and that saving a

@@ -10,11 +10,11 @@ from sqlalchemy.exc import IntegrityError
 from app.engine.llm.model import LLMError
 from app.engine.runs import store as runs
 from app.engine.runs.step import StepContext
+from app.planning.draft.settings import PlanSettings
+from app.planning.draft.state import Answer, Evidence, JudgedTopic, Line
+from app.planning.draft.steps import DrawMaterialsInput, SavePlanInput, draw_materials, save_plan
+from app.planning.draft.work import materials, script, topics
 from app.planning.formats.comparison import COMPARISON
-from app.planning.loop.settings import PlanSettings
-from app.planning.loop.state import Answer, Evidence, JudgedTopic, Line
-from app.planning.loop.steps import DrawMaterialsInput, SavePlanInput, draw_materials, save_plan
-from app.planning.loop.work import materials, script, topics
 from app.planning.references.searching import embeddings
 from app.tables import PlanRow, RunRow
 from tests.fakes import ScriptedModel, client
@@ -239,7 +239,7 @@ async def test_an_old_plan_that_waits_stays_on_the_list(api, library):
 
 
 async def test_saving_a_plan_twice_makes_one_content(session, library):
-    run = await runs.start_plan_loop(session, PlanSettings().model_dump(mode="json"))
+    run = await runs.start_plan_run(session, PlanSettings().model_dump(mode="json"))
     await session.commit()
     given = SavePlanInput(
         format_id=library.format_id,
@@ -293,7 +293,7 @@ async def test_a_content_from_a_plan_cannot_be_deleted_or_produced(api, library)
     assert (await api.post(f"/contents/{content_id}/runs")).status_code == 409
 
 
-async def test_plan_loops_are_not_in_the_history_of_videos(api, library):
+async def test_plan_runs_are_not_in_the_history_of_videos(api, library):
     id = await start(api)
     assert (await api.get("/runs")).json() == []
     assert (await api.get(f"/plans/{uuid.uuid4()}")).status_code == 404
@@ -306,7 +306,7 @@ async def test_plan_loops_are_not_in_the_history_of_videos(api, library):
 async def test_every_fifth_plan_explores(session):
     answers = []
     for _ in range(10):
-        run = await runs.start_plan_loop(session, PlanSettings().model_dump(mode="json"))
+        run = await runs.start_plan_run(session, PlanSettings().model_dump(mode="json"))
         await session.commit()
         answers.append(await materials.has_to_explore(session, run.id, every=5))
     assert answers == [False] * 4 + [True] + [False] * 4 + [True]
