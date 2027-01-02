@@ -44,10 +44,7 @@ export function Board() {
   );
 
   return (
-    <div
-      data-full-bleed
-      className="board-ground relative h-svh overflow-hidden"
-    >
+    <div className="board-ground relative h-svh overflow-hidden">
       <h1 className="sr-only">제작</h1>
       {problem && (
         <p

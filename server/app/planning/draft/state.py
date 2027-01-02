@@ -113,7 +113,6 @@ class PlanState(TypedDict, total=False):
     queries: dict[str, str]
     evidence: list[dict[str, Any]]
     script: list[dict[str, Any]] | None
-    labels: dict[str, str]
     # What the writer couldn't find.
     missing: str | None
     # The same for how many times the script was written.

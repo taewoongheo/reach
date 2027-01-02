@@ -37,7 +37,6 @@ async def detail(session: AsyncSession, run: RunRow) -> PlanRunDetail:
         evidence=results.get("evidence", []),
         # A new topic empties the script until it is written.
         script=results.get("script") or [],
-        labels=results.get("labels", {}),
         problem=results.get("problem"),
         content_id=results.get("content_id"),
     )

@@ -8,6 +8,7 @@ import { RunStatusBadge } from "@/features/runs/run-status-badge";
 import { Decision } from "./decision";
 import { EvidenceList } from "./evidence-list";
 import { MaterialList } from "./material-list";
+import { PlanFormat } from "./plan-format";
 import { PlanTopic } from "./plan-list";
 import type { PlanDetail } from "./queries";
 import { Script } from "./script";
@@ -31,9 +32,6 @@ export function PlanView({ plan }: { plan: PlanDetail }) {
           {plan.status === "running" && runningStep && (
             <span>{stepLabel(runningStep.name)}</span>
           )}
-          {plan.script.length > 0 && plan.labels.hook && (
-            <span>훅 유형: {plan.labels.hook}</span>
-          )}
           <span className="ml-auto flex items-center gap-2">
             <Controls plan={plan} />
           </span>
@@ -43,6 +41,7 @@ export function PlanView({ plan }: { plan: PlanDetail }) {
             {plan.error}
           </p>
         )}
+        {plan.format && <PlanFormat name={plan.format.name} />}
       </header>
 
       {plan.script.length > 0 && plan.format && (

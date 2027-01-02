@@ -26,10 +26,9 @@ COMPARES = re.compile(TIMES)
 
 
 class Draft(BaseModel):
-    """The writer gets a stricter version of this, with the slots and labels of the format."""
+    """The writer gets a stricter version of this, with the slots of the format."""
 
     lines: list[Line]
-    labels: BaseModel
     missing: str | None
 
 
@@ -50,7 +49,6 @@ async def write(
         topic=topic,
         style=format.style,
         slots="\n".join(map(_describe_slot, format.slots)),
-        labels="\n".join(f"- {label.name}: {', '.join(label.options)}" for label in format.labels),
         evidence="\n\n".join(_describe_search(search, evidence) for search in format.searches),
     )
     if previous and (problem or feedback):
@@ -195,15 +193,11 @@ def _numbers_in(text: str) -> tuple[list[float], list[float]]:
 
 
 def _draft_of(format: Format) -> type[Draft]:
-    """A line for a slot that doesn't exist, or an unknown label, is not a valid answer."""
+    """A line for a slot that doesn't exist is not a valid answer."""
     # These types are made while the program runs, which a type checker can't follow. Hence `Any`.
     slots: Any = Literal[*(slot.name for slot in format.slots)]
     line = create_model("DraftLine", __base__=Line, slot=(slots, ...))
-    options: dict[str, Any] = {
-        label.name: (Literal[*label.options], ...) for label in format.labels
-    }
-    labels = create_model("Labels", **options)
-    return create_model("Draft", __base__=Draft, lines=(conlist(line), ...), labels=(labels, ...))
+    return create_model("Draft", __base__=Draft, lines=(conlist(line), ...))
 
 
 def _describe_slot(slot: Slot) -> str:

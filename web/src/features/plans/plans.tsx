@@ -14,7 +14,7 @@ export function Plans() {
   const open = usePlan(openId);
 
   return (
-    <div data-full-bleed className="flex h-svh">
+    <div className="flex h-svh">
       <aside className="flex w-80 shrink-0 flex-col overflow-y-auto border-r">
         <header className="border-b px-5 pt-7 pb-5">
           <h1 className="text-xl font-semibold tracking-tight">기획</h1>

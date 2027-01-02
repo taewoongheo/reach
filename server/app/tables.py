@@ -298,12 +298,13 @@ class FormatRow(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(unique=True)
+    title: Mapped[str] = mapped_column(server_default="")
+    about: Mapped[str] = mapped_column(server_default="")
     topic_shape: Mapped[str]
     style: Mapped[str]
     slots: Mapped[list[dict[str, Any]]]
     searches: Mapped[list[dict[str, Any]]]
     questions: Mapped[list[dict[str, Any]]]
-    labels: Mapped[list[dict[str, Any]]]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -387,7 +388,6 @@ class PlanRow(Base):
     script: Mapped[list[dict[str, Any]]]
     # Why this topic: the answer to each question of the format.
     reasons: Mapped[list[dict[str, Any]]]
-    labels: Mapped[dict[str, str]]
     is_exploration: Mapped[bool]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 

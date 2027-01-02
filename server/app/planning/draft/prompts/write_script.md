@@ -31,11 +31,6 @@ $slots
 - Each part says something new. No joke, habit or detail comes twice. Read it aloud once: every
   line has to follow from the one before.
 
-# Labels
-
-Choose the one that describes your script:
-$labels
-
 # Evidence
 
 $evidence

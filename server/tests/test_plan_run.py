@@ -16,7 +16,7 @@ from app.planning.draft.steps import DrawMaterialsInput, SavePlanInput, draw_mat
 from app.planning.draft.work import materials, script, topics
 from app.planning.draft.work.evidence import Source
 from app.planning.formats.comparison import COMPARISON
-from app.planning.formats.schema import Search
+from app.planning.formats.schema import Format, Search
 from app.planning.references.searching import embeddings
 from app.tables import FormatRow, PlanRow, RunRow
 from tests.fakes import ScriptedModel, client
@@ -63,7 +63,6 @@ def draft(*, missing: str | None = None, **changes: tuple[str, list[int]] | None
             {"slot": slot, "text": text, "evidence": evidence}
             for slot, (text, evidence) in lines.items()
         ],
-        "labels": {"hook": "결과를 바로 말하기"},
         "missing": missing,
     }
 
@@ -160,7 +159,7 @@ async def test_nothing_of_the_old_topic_is_shown_under_the_new_one(api, library)
     await work(model)
     plan = await read(api, id)
     assert (plan["topic"], plan["status"]) == (CURLS, "failed")
-    assert not any(plan[name] for name in ("queries", "evidence", "script", "labels"))
+    assert not any(plan[name] for name in ("queries", "evidence", "script"))
 
 
 async def test_new_materials_are_drawn_when_no_topic_is_left(api, library):
@@ -309,7 +308,6 @@ async def test_saving_a_plan_twice_makes_one_content(session, library):
         format_id=library.format_id,
         topic=judged(DROP_SETS, True),
         script=[],
-        labels={},
         is_exploration=False,
     )
     context = StepContext(run.id, uuid.uuid4(), client(ScriptedModel()))
@@ -355,6 +353,25 @@ async def test_a_content_from_a_plan_cannot_be_deleted_or_produced(api, library)
     content_id = (await read(api, id))["content_id"]
     assert (await api.delete(f"/contents/{content_id}")).status_code == 409
     assert (await api.post(f"/contents/{content_id}/runs")).status_code == 409
+
+
+async def test_the_formats_come_with_their_most_watched_videos(session, api, library):
+    format_id = await session.scalar(select(FormatRow.id))
+    videos = await add_account(session, [100, 900, 500], account="other", hook="Flat wins.")
+    for video in videos:
+        video.format_id = format_id
+    videos[2].hook = None
+    await session.commit()
+    [detail] = (await api.get("/formats")).json()
+    assert detail["format"] == COMPARISON.model_dump(mode="json")
+    views = [video["views"] for video in detail["videos"]]
+    assert views == sorted(views, reverse=True)
+    assert 900 in views and 500 not in views
+    assert detail["video_count"] == len(views) + 1
+
+
+def test_a_run_from_before_a_format_changed_can_still_be_read():
+    assert Format.model_validate(COMPARISON.model_dump() | {"gone": []}) == COMPARISON
 
 
 async def test_plan_runs_are_not_in_the_history_of_videos(api, library):

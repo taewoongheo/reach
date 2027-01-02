@@ -1,4 +1,5 @@
-import { slotTitles } from "./format";
+import { slotTitles } from "@/features/formats/slot-titles";
+
 import type { Evidence, Format, PlanDetail } from "./queries";
 import { EvidenceText } from "./script";
 import { Section } from "./section";

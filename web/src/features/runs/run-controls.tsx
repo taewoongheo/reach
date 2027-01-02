@@ -13,12 +13,7 @@ export function RunControls({ run }: { run: RunDetail }) {
   if (run.status === "succeeded") return null;
   if (run.status === "paused") return <GoOn run={run} />;
   if (run.status === "failed" || run.status === "cancelled")
-    return (
-      <Retry
-        runId={run.id}
-        label={run.only_step ? "다시 시도" : "멈춘 단계부터 다시"}
-      />
-    );
+    return <Retry runId={run.id} label="멈춘 단계부터 다시" />;
   return <Cancel runId={run.id} />;
 }
 

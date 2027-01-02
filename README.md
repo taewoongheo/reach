@@ -83,7 +83,7 @@ pick a format → draw materials → turn them into topics → find studies for 
 - **Materials** are facts from videos that got at least twice the views their account usually gets. Every fifth run explores instead: videos with few views but many reactions, comments, and topics the model makes up.
 - **A study** comes before the choice. Most topics were never tested, and a script needs a result with a number for both sides. So every topic is searched for, a model reads what was found, and only a topic with a study can be picked. The script is then written from that one study, and can't mix two of them.
 - **Evidence** comes from a vector search (pgvector) over facts, comments, and first lines. The script says which text each line was made from, and code checks that every number of a study is in its source, and that the first line promises no more than the result gives.
-- **A format** is data: the parts of the script, what to search for each part, and the questions a topic has to pass. There is one so far, a comparison of two ways to train.
+- **A format** is data: the parts of the script, what to search for each part, and the questions a topic has to pass. There is one so far, a comparison of two ways to train. "포맷" in the menu shows what it is made of.
 - **The person** approves, sends the script back, or asks for another topic. An approved script becomes a content on the calendar. Its video can't be made automatically yet.
 
 It needs something to read first. Run these in `server/`, in this order:
@@ -139,9 +139,9 @@ This gives a stronger model one of our scripts and one of the account the format
 A whole video costs about $1, so there are two ways to look at a part of it first:
 
 - **Stop after a step.** Choose how far a new content goes, or press "여기까지만 실행" on a step of the canvas. The run pauses there, and goes on by one step or to the end.
-- **Run one step alone.** "실험" in the menu gives a step an input, taken from a content or typed as JSON, and shows its results beside each other. For pictures and clips, only the chosen scenes are made.
+- **Run one step alone.** `POST /experiments` gives a step an input, as it is or as it was in a content, and `GET /experiments?step=...` lists the results. This is only in the API, for those who work on the steps.
 
-Both are also in the API: `stop_after` in `POST /runs`, `POST /runs/{id}/go`, and `POST /experiments`.
+Stopping is also in the API: `stop_after` in `POST /runs`, and `POST /runs/{id}/go`.
 
 ## Checks
 
