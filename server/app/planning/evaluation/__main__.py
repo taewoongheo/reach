@@ -2,7 +2,6 @@
 
 search    compare the ways to search, with the saved cases
 cases     make new cases from random sources (uses the language model)
-queries   write the queries of the cases again, after the prompt was changed
 scripts   compare our newest scripts with those of the account the format was taken from
 """
 
@@ -20,7 +19,7 @@ async def main() -> None:
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("command", choices=["search", "cases", "queries", "scripts"])
+    parser.add_argument("command", choices=["search", "cases", "scripts"])
     parser.add_argument("--videos", type=int, default=70, help="how many of the cases")
     parser.add_argument("--papers", type=int, default=60, help="how many of the cases")
     parser.add_argument("--count", type=int, default=30, help="how many scripts")
@@ -28,12 +27,10 @@ async def main() -> None:
 
     match given.command:
         case "search":
-            for method, numbers in (await search.measure()).items():
+            for method, numbers in (await search.measure(COMPARISON)).items():
                 print(f"{method:10}", *(f"{name} {value:.2f} " for name, value in numbers.items()))
         case "cases":
-            await search.write_cases(llm, COMPARISON, videos=given.videos, papers=given.papers)
-        case "queries":
-            await search.rewrite_queries(llm, COMPARISON)
+            await search.write_cases(llm, videos=given.videos, papers=given.papers)
         case "scripts":
             for question, verdict in (await scripts.measure(llm, count=given.count)).items():
                 print(f"{question}: {verdict.share:.0%} for the account")

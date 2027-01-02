@@ -11,19 +11,29 @@ from app.engine.llm.model import LLMError
 from app.engine.runs import store as runs
 from app.engine.runs.step import StepContext
 from app.planning.draft.settings import PlanSettings
-from app.planning.draft.state import Answer, Evidence, JudgedTopic, Line
+from app.planning.draft.state import Answer, Candidate, Evidence, JudgedTopic, Line
 from app.planning.draft.steps import DrawMaterialsInput, SavePlanInput, draw_materials, save_plan
 from app.planning.draft.work import materials, script, topics
+from app.planning.draft.work.evidence import Source
 from app.planning.formats.comparison import COMPARISON
+from app.planning.formats.schema import Search
 from app.planning.references.searching import embeddings
-from app.tables import PlanRow, RunRow
+from app.tables import FormatRow, PlanRow, RunRow
 from tests.fakes import ScriptedModel, client
 from tests.pipeline_runs import step_names, work
-from tests.reference_samples import COMMENT, FACTS, fill_library, pretend_to_embed
+from tests.reference_samples import (
+    COMMENT,
+    FACTS,
+    add_account,
+    add_facts,
+    fill_library,
+    keep_the_order,
+    pretend_to_embed,
+)
 
 DROP_SETS, CURLS = "one drop set vs three normal sets (triceps)", "curls vs rows (biceps)"
 TOPICS = {"topics": [{"topic": DROP_SETS, "materials": [1]}, {"topic": CURLS, "materials": []}]}
-QUERIES = {search.name: search.example for search in COMPARISON.searches}
+QUERIES = {search.name: search.example for search in COMPARISON.searches if search.example}
 LINES = {
     "hook": ("One drop set grew the triceps twice as much as three full sets.", [3]),
     "setup": ("16 guys, 6 weeks, triceps pushdowns.", [1]),
@@ -35,18 +45,15 @@ LINES = {
 }
 
 
-def judgement(*points: int) -> dict:
-    """For each topic, how many of the questions that give a point are answered with yes."""
+def judgement(points: int, *, source: int | None = 1) -> dict:
+    """About one topic: how many of the questions that give a point are answered with yes."""
     optional = sum(not question.required for question in COMPARISON.questions)
-
-    def answers(count: int) -> list[dict]:
-        left = iter([True] * count + [False] * (optional - count))
-        return [
-            {"reason": "이유", "yes": question.required or next(left)}
-            for question in COMPARISON.questions
-        ]
-
-    return {"topics": [answers(count) for count in points]}
+    left = iter([True] * points + [False] * (optional - points))
+    answers = [
+        {"reason": "이유", "yes": question.required or next(left)}
+        for question in COMPARISON.questions
+    ]
+    return {"study": {"reason": "이유", "source": source}, "answers": answers}
 
 
 def draft(*, missing: str | None = None, **changes: tuple[str, list[int]] | None) -> dict:
@@ -61,12 +68,13 @@ def draft(*, missing: str | None = None, **changes: tuple[str, list[int]] | None
     }
 
 
-UNTIL_SCRIPT = (TOPICS, judgement(3, 1), QUERIES)
+UNTIL_SCRIPT = (TOPICS, judgement(3), judgement(1), QUERIES)
 
 
 @pytest.fixture(autouse=True)
 def no_models(monkeypatch):
     monkeypatch.setattr(embeddings, "embed", pretend_to_embed)
+    monkeypatch.setattr(embeddings, "score", keep_the_order)
 
 
 @pytest.fixture
@@ -102,7 +110,8 @@ async def test_an_approved_script_becomes_a_content(api, library):
     assert plan["topic"] == DROP_SETS
     assert plan["is_exploration"] is False
     assert [line["slot"] for line in plan["script"]] == list(LINES)
-    assert {item["search"] for item in plan["evidence"]} == set(QUERIES)
+    assert {item["search"] for item in plan["evidence"]} == {"study", *QUERIES}
+    assert plan["queries"] == QUERIES | {"study": f"A study compared {DROP_SETS}."}
     assert plan["content_id"] is None
 
     assert (await decide(api, id, "approve")).status_code == 202
@@ -159,7 +168,7 @@ async def test_new_materials_are_drawn_when_no_topic_is_left(api, library):
     no_study = draft(missing="연구가 없음", setup=None, result=None)
     one_topic = {"topics": [{"topic": "squats vs lunges (quads)", "materials": []}]}
     model = ScriptedModel(
-        *(TOPICS, judgement(3, 1)),
+        *(TOPICS, judgement(3), judgement(1)),
         *(QUERIES, no_study),
         *(QUERIES, no_study),
         *(one_topic, judgement(0), QUERIES, draft()),
@@ -168,8 +177,58 @@ async def test_new_materials_are_drawn_when_no_topic_is_left(api, library):
     plan = await read(api, id)
     assert plan["status"] == "waiting"
     assert step_names(plan).count("draw_materials") == 2
-    # The topics without a study must not be proposed once more.
-    assert DROP_SETS in model.prompts[6]
+    # The topics that were tried must not be proposed once more.
+    assert DROP_SETS in model.prompts[7]
+
+
+async def test_a_topic_without_a_study_never_gets_its_turn(api, library):
+    id = await start(api)
+    model = ScriptedModel(TOPICS, judgement(3, source=None), judgement(1), QUERIES, draft())
+    await work(model)
+    plan = await read(api, id)
+    assert (plan["topic"], plan["tried"]) == (CURLS, [CURLS])
+    [without] = [topic for topic in plan["judged"] if topic["topic"] == DROP_SETS]
+    assert (without["answers"][0]["required"], without["answers"][0]["yes"]) == (True, False)
+
+
+async def test_new_materials_are_drawn_when_no_topic_has_a_study(api, library):
+    id = await start(api)
+    nothing = judgement(3, source=None)
+    model = ScriptedModel(TOPICS, nothing, nothing, *UNTIL_SCRIPT, draft())
+    await work(model)
+    plan = await read(api, id)
+    assert (plan["status"], step_names(plan).count("draw_materials")) == ("waiting", 2)
+    # They would only be searched for again.
+    assert all(topic in model.prompts[3] for topic in (DROP_SETS, CURLS))
+
+
+async def test_a_script_is_written_from_the_chosen_study_alone(session, api, library):
+    [other] = await add_account(session, [100], account="other")
+    await add_facts(session, other, "One drop set vs three normal sets: 40 men, triceps.")
+    await session.commit()
+    id = await start(api)
+    model = ScriptedModel(TOPICS, judgement(3, source=2), judgement(1), QUERIES, draft())
+    await work(model)
+    assert "40 men" in model.prompts[1]
+    assert "40 men" not in model.prompts[-1]
+    found = (await read(api, id))["evidence"]
+    assert {item["source_id"] for item in found if item["search"] == "study"} == {str(library.id)}
+
+
+async def test_a_format_that_looks_for_no_study_works_too(session, api, library):
+    """As did every format before, and the runs of that time still wait for a person."""
+    row = (await session.scalars(select(FormatRow))).one()
+    example = {"query": None, "example": "A study compared one drop set with three sets."}
+    study, *others = row.searches
+    row.searches = [study | example, *others]
+    await session.commit()
+    id = await start(api)
+    queries = QUERIES | {"study": example["example"]}
+    judged = [judgement(points, source=None) for points in (3, 1)]
+    await work(ScriptedModel(TOPICS, *judged, queries, draft()))
+    plan = await read(api, id)
+    assert (plan["status"], plan["topic"]) == ("waiting", DROP_SETS)
+    assert len([item for item in plan["evidence"] if item["search"] == "study"]) == len(FACTS)
 
 
 async def test_it_gives_up_after_three_draws(api, library):
@@ -300,6 +359,21 @@ async def test_plan_runs_are_not_in_the_history_of_videos(api, library):
     assert (await api.post(f"/runs/{id}/cancel")).status_code == 202
 
 
+@pytest.mark.parametrize(
+    "changes, message",
+    [
+        ({"query": "A study about training."}, "must look for one source"),
+        ({"one_source": False}, "must look for one source"),
+        ({"example": "One drop set against three."}, "either a query or an example"),
+        ({"query": None}, "either a query or an example"),
+    ],
+)
+def test_a_search_for_a_study_is_about_the_topic(changes, message):
+    assert COMPARISON.study is not None
+    with pytest.raises(ValueError, match=message):
+        Search.model_validate(COMPARISON.study.model_dump() | changes)
+
+
 # Materials
 
 
@@ -358,9 +432,17 @@ def test_topics_are_ranked_by_their_points():
     assert [topic.topic for topic in ranked] == ["two", "one"]
 
 
-def test_the_closest_topic_is_used_when_all_are_ruled_out():
-    ranked = topics.rank([judged("far", False, False, False), judged("close", False, True, True)])
-    assert [topic.topic for topic in ranked] == ["close"]
+def test_a_topic_that_is_ruled_out_is_never_used():
+    assert topics.rank([judged("close", False, True, True)]) == []
+
+
+async def test_a_study_that_was_not_found_is_asked_for_again():
+    source = Source(uuid.uuid4(), "video", FACTS)
+    model = ScriptedModel(judgement(3, source=2), judgement(3, source=1))
+    candidate = Candidate(topic=DROP_SETS, materials=[])
+    [topic] = await topics.judge(client(model), COMPARISON, [candidate], {DROP_SETS: [source]})
+    assert len(model.prompts) == 2
+    assert topic.study == source.id
 
 
 # The checks of a script
@@ -427,6 +509,11 @@ def test_what_can_be_fixed_is_named(changes, message):
     problem = problem_with(**changes)
     assert problem and problem.can_be_fixed
     assert message in problem.message
+
+
+def test_a_first_line_may_be_named_next_to_the_study():
+    found = [*EVIDENCE, evidence(6, "One drop set won.", OTHER, search="hook")]
+    assert problem_with(found=found, sides=("Half did three sets.", [3, 6])) is None
 
 
 def test_numbers_may_be_rounded():

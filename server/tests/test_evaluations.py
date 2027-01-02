@@ -14,7 +14,13 @@ from app.planning.references.collecting.accounts import EXAMPLE
 from app.planning.references.searching import embeddings
 from app.tables import RunRow, RunStepRow
 from tests.fakes import client
-from tests.reference_samples import FIRST_DAY, add_account, fill_library, pretend_to_embed
+from tests.reference_samples import (
+    FIRST_DAY,
+    add_account,
+    fill_library,
+    keep_the_order,
+    pretend_to_embed,
+)
 
 
 class Judge:
@@ -75,27 +81,24 @@ def test_punctuation_gives_nobody_away():
 
 
 async def test_recall_counts_the_cases_whose_source_was_found(session, monkeypatch, tmp_path):
-    async def keep_the_order(query, texts):
-        return [-place for place in range(len(texts))]
-
     monkeypatch.setattr(embeddings, "embed", pretend_to_embed)
     monkeypatch.setattr(embeddings, "score", keep_the_order)
     hit = await fill_library(session)
-    query = "One drop set or three normal sets for the triceps"
+    topic = "one drop set vs three normal sets (triceps)"
     cases = [
-        {"topic": "", "query": query, "source_url": hit.url},
-        {"topic": "", "query": query, "source_url": "https://example.com/gone"},
+        {"topic": topic, "source_url": hit.url},
+        {"topic": topic, "source_url": "https://example.com/gone"},
     ]
     monkeypatch.setattr(search, "CASES", tmp_path / "cases.json")
     search.CASES.write_text(json.dumps(cases))
 
-    for numbers in (await search.measure()).values():
-        assert numbers["recall@1"] == numbers["recall@30"] == 0.5
+    for numbers in (await search.measure(COMPARISON)).values():
+        assert numbers["recall@1"] == numbers["recall@15"] == 0.5
 
 
 async def test_old_cases_stay_when_there_is_nothing_to_make_new_ones_from(monkeypatch, tmp_path):
     monkeypatch.setattr(search, "CASES", tmp_path / "cases.json")
     search.CASES.write_text("[1]")
     with pytest.raises(ValueError, match="read some"):
-        await search.write_cases(client(Judge("")), COMPARISON, videos=1, papers=1)
+        await search.write_cases(client(Judge("")), videos=1, papers=1)
     assert search.CASES.read_text() == "[1]"

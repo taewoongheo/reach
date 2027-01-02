@@ -130,14 +130,15 @@ COMPARISON = Format(
     searches=[
         Search(
             name="study",
-            wanted="A study that compared exactly these two ways, and what it measured.",
-            example=(
-                "A study compared one drop set with three normal sets of pushdowns and measured "
-                "triceps growth."
+            wanted=(
+                "A study with real people that compared exactly the two sides of the topic, and "
+                "gives each side a result as a number that a viewer can picture: percent, "
+                "millimeters, kilos or the like. A study about something similar does not count."
             ),
+            query="A study compared {topic}.",
             slots=["setup", "sides", "measurement", "result"],
             library="facts",
-            count=30,
+            count=10,
             one_source=True,
         ),
         Search(
@@ -192,11 +193,11 @@ COMPARISON = Format(
             text="Would the result make some of them want to argue against it?",
             required=False,
         ),
-        # The end of the video is a number. Without this one, topics nobody has tested came first.
+        # The end of the video is a pair of numbers.
         Question(
             text=(
-                "Do its materials give a result with a number for both sides, and a gap that "
-                "sounds big, such as one and a half times as much or more?"
+                "Is the gap between the two results big, such as one and a half times as much or "
+                "more?"
             ),
             required=False,
         ),

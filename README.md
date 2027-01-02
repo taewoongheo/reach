@@ -75,11 +75,13 @@ Settings are listed in `server/app/config.py`. Override them with environment va
 "기획" in the menu looks for a topic by itself and writes a script about it. Nobody types a topic.
 
 ```
-pick a format → draw materials → turn them into topics → judge the topics → take the best one
-  → write queries → find evidence → write the script → check it → a person decides
+pick a format → draw materials → turn them into topics → find studies for every topic
+  → judge the topics and choose a study for each → take the best one
+  → find comments and first lines → write the script → check it → a person decides
 ```
 
 - **Materials** are facts from videos that got at least twice the views their account usually gets. Every fifth run explores instead: videos with few views but many reactions, comments, and topics the model makes up.
+- **A study** comes before the choice. Most topics were never tested, and a script needs a result with a number for both sides. So every topic is searched for, a model reads what was found, and only a topic with a study can be picked. The script is then written from that one study, and can't mix two of them.
 - **Evidence** comes from a vector search (pgvector) over facts, comments, and first lines. The script says which text each line was made from, and code checks that every number of a study is in its source, and that the first line promises no more than the result gives.
 - **A format** is data: the parts of the script, what to search for each part, and the questions a topic has to pass. There is one so far, a comparison of two ways to train.
 - **The person** approves, sends the script back, or asks for another topic. An approved script becomes a content on the calendar. Its video can't be made automatically yet.
@@ -114,15 +116,17 @@ uv run python -m app.planning.references read
 uv run python -m app.planning.evaluation search
 ```
 
-This looks for the source of 105 saved cases with each way to search, and prints how often it is among the first k facts. On 1,800 sources with 14,000 facts:
+This looks for the source of 105 saved cases with each way to search, and prints how often it is among the first k sources. On 1,800 sources with 14,000 facts:
 
-| | recall@1 | recall@10 | recall@30 | seconds |
-| --- | --- | --- | --- | --- |
-| embedding | 0.33 | 0.75 | 0.87 | 0.02 |
-| hybrid (embedding + words) | 0.34 | 0.74 | 0.84 | 0.12 |
-| hybrid + reranker | 0.41 | 0.77 | 0.86 | 0.34 |
+| | recall@1 | recall@5 | recall@10 | recall@15 | seconds |
+| --- | --- | --- | --- | --- | --- |
+| embedding | 0.36 | 0.76 | 0.85 | 0.90 | 0.01 |
+| hybrid (embedding + words) | 0.38 | 0.78 | 0.86 | 0.88 | 0.11 |
+| hybrid + reranker | 0.53 | 0.81 | 0.90 | 0.94 | 0.34 |
 
-The script is written from 30 facts, and there the three are equal within the noise of 105 cases, so the simplest one is the default. What did help was asking for shorter queries: with the first prompt, recall@30 of the embedding search was 0.70.
+A model reads every source that is found from beginning to end, about 10 facts each, and does so for every topic. With the reranker 10 sources are as good as 15 without it, so studies are searched for with it. Of comments and first lines only one line is read, so there the simplest search is the default.
+
+The query is the topic itself: "A study compared {topic}." Queries written by a model were no better (recall of 0.87 against 0.89 in the first 30 facts), and cost a call for every topic.
 
 ```bash
 uv run python -m app.planning.evaluation scripts

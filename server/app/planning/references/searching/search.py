@@ -7,6 +7,7 @@
 """
 
 import uuid
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -71,12 +72,11 @@ async def find(
     return pool[:count]
 
 
-async def rest_of_sources(session: AsyncSession, found: list[Found]) -> list[Found]:
-    """What else the sources of these facts say."""
+async def facts_of(session: AsyncSession, source_ids: Collection[uuid.UUID]) -> list[Found]:
+    """Everything these sources say. A search finds only the facts that are close to its query."""
     rows = await session.execute(
         select(FactRow.id, FactRow.text, FactRow.source_id)
-        .where(FactRow.source_id.in_({fact.source_id for fact in found}))
-        .where(FactRow.id.not_in([fact.id for fact in found]))
+        .where(FactRow.source_id.in_(source_ids))
         .order_by(FactRow.source_id, FactRow.created_at, FactRow.id)
     )
     return [Found(*row) for row in rows]

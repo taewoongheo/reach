@@ -34,10 +34,14 @@ class Search(Strict):
 
     name: str
     wanted: str
-    # A query that works well, for another topic.
-    example: str
+    # A query that works well, for another topic. The model writes one like it.
+    example: str | None = None
+    # Or the query itself, with "{topic}" in it. This search is done for every topic, before one of
+    # them is picked: a topic without a source that has what is wanted can't be made.
+    query: str | None = None
     slots: list[str]
     library: Library
+    # How many texts to take, or how many sources when it looks for a study.
     count: int = Field(gt=0)
     # Look only at sources of this format, and only at those that did far better than usual.
     same_format: bool = False
@@ -45,6 +49,16 @@ class Search(Strict):
     # The slots tell one story, so their material must come from one source. Everything else that
     # source says is added to what was found.
     one_source: bool = False
+
+    @model_validator(mode="after")
+    def has_a_query(self) -> Self:
+        if (self.query is None) == (self.example is None):
+            raise ValueError(f"{self.name} needs either a query or an example of one")
+        if self.query is not None and not (
+            "{topic}" in self.query and self.library == "facts" and self.one_source
+        ):
+            raise ValueError(f"the query of {self.name} must look for one source about the topic")
+        return self
 
 
 class Question(Strict):
@@ -82,6 +96,8 @@ class Format(Strict):
         for search in self.searches:
             if unknown := set(search.slots) - names:
                 raise ValueError(f"{search.name} fills unknown slots: {unknown}")
+        if sum(search.query is not None for search in self.searches) > 1:
+            raise ValueError("a script is made from one study, so only one search can look for it")
         filled = {name for search in self.searches for name in search.slots}
         if unfounded := {slot.name for slot in self.slots if slot.is_fact} - filled:
             raise ValueError(f"no search finds the facts of {unfounded}")
@@ -89,3 +105,8 @@ class Format(Strict):
 
     def slot(self, name: str) -> Slot:
         return next(slot for slot in self.slots if slot.name == name)
+
+    @property
+    def study(self) -> Search | None:
+        """The search that decides whether a topic can be made."""
+        return next((search for search in self.searches if search.query is not None), None)

@@ -1152,6 +1152,8 @@ export interface components {
             materials: number[];
             /** Answers */
             answers: components["schemas"]["Answer"][];
+            /** Study */
+            study?: string | null;
         };
         /** LLMCallView */
         LLMCallView: {
@@ -1460,6 +1462,12 @@ export interface components {
              * @default 10
              */
             skip_recent: number;
+            /**
+             * Study Method
+             * @default rerank
+             * @enum {string}
+             */
+            study_method: "embedding" | "hybrid" | "rerank";
             /**
              * Search Method
              * @default embedding
@@ -1803,7 +1811,9 @@ export interface components {
             /** Wanted */
             wanted: string;
             /** Example */
-            example: string;
+            example?: string | null;
+            /** Query */
+            query?: string | null;
             /** Slots */
             slots: string[];
             /**

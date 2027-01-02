@@ -4,16 +4,21 @@ import random
 import uuid
 from collections.abc import Mapping, Sequence
 
-from pydantic import BaseModel, conlist, create_model
+from pydantic import BaseModel, Field, conlist, create_model
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.common.together import together
 from app.config import settings
 from app.engine.llm.client import LLMClient
 from app.planning.draft.prompts import numbered, prompt, quoted
 from app.planning.draft.state import Answer, Candidate, JudgedTopic, Material
+from app.planning.draft.work.evidence import Source
 from app.planning.formats.schema import Format
 from app.tables import PlanRow, RunRow, RunStepRow
+
+# How many topics are judged at the same time.
+JUDGES = 8
 
 
 class Proposal(BaseModel):
@@ -26,11 +31,18 @@ class GivenAnswer(BaseModel):
     yes: bool
 
 
-class Judgement(BaseModel):
-    """The model gets a stricter version of this, with the number of topics and questions."""
+class GivenStudy(BaseModel):
+    reason: str
+    # The number of the source, counted from 1.
+    source: int | None
 
-    # For each topic, the answer to every question.
-    topics: list[list[GivenAnswer]]
+
+class Judgement(BaseModel):
+    """The model gets a stricter version of this, with the number of questions and sources."""
+
+    # Comes first, because some of the questions are about it.
+    study: GivenStudy
+    answers: list[GivenAnswer]
 
 
 async def had_their_turn(session: AsyncSession, newest: int) -> list[str]:
@@ -78,65 +90,93 @@ async def judge(
     llm: LLMClient,
     format: Format,
     candidates: Sequence[Candidate],
-    materials: Sequence[Material],
+    sources: Mapping[str, Sequence[Source]],
     *,
     step_id: uuid.UUID | None = None,
 ) -> list[JudgedTopic]:
-    """Answer every question of the format about every topic."""
-    questions = format.questions
-    texts = {material.number: material.text for material in materials}
+    """Answer every question of the format about every topic, and choose its study.
+
+    `sources` has what was found for each topic. Each one is judged on its own, which is quicker
+    than all in one answer, and keeps the studies of one topic away from the others.
+    """
+    return await together(
+        (
+            _judge_one(llm, format, candidate, sources.get(candidate.topic, []), step_id)
+            for candidate in candidates
+        ),
+        at_once=JUDGES,
+    )
+
+
+async def _judge_one(
+    llm: LLMClient,
+    format: Format,
+    candidate: Candidate,
+    sources: Sequence[Source],
+    step_id: uuid.UUID | None,
+) -> JudgedTopic:
+    questions, wanted = format.questions, format.study
     judgement = await llm.ask(
-        _judgement_about(len(candidates), len(questions)),
+        _judgement_about(len(questions), len(sources)),
         purpose="judge_topics",
         model=settings.planner_model,
         system=prompt("system"),
         prompt=prompt(
             "judge_topics",
-            topics=numbered([_with_materials(candidate, texts) for candidate in candidates]),
+            topic=candidate.topic,
+            wanted=wanted.wanted if wanted else "Nothing. `source` is null.",
             questions=numbered([question.text for question in questions]),
+            sources="\n\n".join(map(_describe_source, range(1, len(sources) + 1), sources)),
         ),
         step_id=step_id,
     )
-    return [
-        JudgedTopic(
-            **candidate.model_dump(),
-            answers=[
-                Answer(
-                    question=question.text,
-                    required=question.required,
-                    yes=given.yes,
-                    reason=given.reason,
-                )
-                for question, given in zip(questions, answers, strict=True)
-            ],
+    answers = [
+        Answer(
+            question=question.text,
+            required=question.required,
+            yes=given.yes,
+            reason=given.reason,
         )
-        for candidate, answers in zip(candidates, judgement.topics, strict=True)
+        for question, given in zip(questions, judgement.answers, strict=True)
     ]
+    number = judgement.study.source
+    if wanted:
+        # To a person this is one more question that rules a topic out.
+        answers.insert(
+            0,
+            Answer(
+                question=wanted.wanted,
+                required=True,
+                yes=number is not None,
+                reason=judgement.study.reason,
+            ),
+        )
+    return JudgedTopic(
+        **candidate.model_dump(),
+        answers=answers,
+        study=sources[number - 1].id if wanted and number else None,
+    )
 
 
 def rank(judged: Sequence[JudgedTopic]) -> list[JudgedTopic]:
-    """The topics that can be used, best first. Equal ones are in random order.
-
-    When every topic fails a required question, the one that comes closest is used.
-    """
-    shuffled = random.sample(judged, k=len(judged))
-    passing = [topic for topic in shuffled if topic.passes]
-    if passing:
-        return sorted(passing, key=lambda topic: topic.points, reverse=True)
-    closest = max(shuffled, key=lambda topic: sum(answer.yes for answer in topic.answers))
-    return [closest]
+    """The topics that can be used, best first. Equal ones are in random order."""
+    passing = [topic for topic in judged if topic.passes]
+    shuffled = random.sample(passing, k=len(passing))
+    return sorted(shuffled, key=lambda topic: topic.points, reverse=True)
 
 
-def _judgement_about(topics: int, questions: int) -> type[Judgement]:
-    """An answer that leaves out a topic or a question doesn't fit, and is asked for again."""
+def _judgement_about(questions: int, sources: int) -> type[Judgement]:
+    """An answer that leaves out a question, or names a source that isn't there, is asked again."""
     answers = conlist(GivenAnswer, min_length=questions, max_length=questions)
-    of_all_topics = conlist(answers, min_length=topics, max_length=topics)
-    return create_model("Judgement", __base__=Judgement, topics=(of_all_topics, ...))
+    study = create_model(
+        "GivenStudy", __base__=GivenStudy, source=(int | None, Field(ge=1, le=sources))
+    )
+    return create_model("Judgement", __base__=Judgement, study=(study, ...), answers=(answers, ...))
 
 
-def _with_materials(candidate: Candidate, texts: Mapping[int, str]) -> str:
-    known = [texts[number] for number in candidate.materials if number in texts]
-    return "\n".join([candidate.topic, *(f"   - {quoted(text)}" for text in known)])
+def _describe_source(number: int, source: Source) -> str:
+    facts = "\n".join(f"- {quoted(fact)}" for fact in source.facts)
+    return f"### Source {number}, a {source.kind}\n{facts}"
 
 
 def _describe(material: Material) -> str:

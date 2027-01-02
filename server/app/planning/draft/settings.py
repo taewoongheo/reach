@@ -32,6 +32,9 @@ class PlanSettings(Strict):
     # The topics of this many approved plans are not proposed again. Those of plans that still wait
     # for a person never are.
     skip_recent: int = Field(default=10, ge=0, le=100)
+    # The model reads the sources of a study from beginning to end, so a few have to be enough. The
+    # slower search puts the right one further up. Of comments and first lines it reads only a line.
+    study_method: Method = "rerank"
     search_method: Method = "embedding"
-    # How many texts a search brings, by its name. The others bring what the format says.
+    # How much a search brings, by its name. The others bring what the format says.
     search_counts: dict[str, Annotated[int, Field(ge=1, le=200)]] = {}

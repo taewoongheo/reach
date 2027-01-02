@@ -19,7 +19,6 @@ $slots
   that has both numbers.
 - The parts that are filled from a study all use one and the same source, and that source compares
   the two sides of this topic. Take the numbers that answer the question of the first line.
-- Papers are the last choice. Use one only when no video, slides or article has what you need.
 - When no source compares these two sides with a result for both, leave out the parts that state
   facts, and say in Korean in `missing` what you could not find. Do not stretch another study to
   fit. Otherwise `missing` is null.

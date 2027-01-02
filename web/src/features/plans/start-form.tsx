@@ -109,25 +109,26 @@ function Settings({ defaults, format }: Schemas["PlanOptions"]) {
           />
         </Group>
         <Group title="자료 찾기">
-          <label className="block space-y-1">
-            <span>찾는 방법</span>
-            <NativeSelect
-              name="search_method"
-              defaultValue={defaults.search_method}
-              className="w-full"
-            >
-              {Object.entries(METHODS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </NativeSelect>
-          </label>
+          <MethodField
+            name="study_method"
+            label="연구를 찾는 방법"
+            value={defaults.study_method}
+          />
+          <MethodField
+            name="search_method"
+            label="나머지를 찾는 방법"
+            value={defaults.search_method}
+          />
           {format.searches.map((search) => (
             <NumberField
               key={search.name}
               name={countField(search.name)}
-              label={`${slotTitles(format, search)} 자료`}
+              label={
+                // This search is done for every topic, and its sources are read whole.
+                search.query
+                  ? "주제마다 읽을 연구"
+                  : `${slotTitles(format, search)} 자료`
+              }
               value={search.count}
             />
           ))}
@@ -143,6 +144,29 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
       <legend className="pb-1 font-medium">{title}</legend>
       {children}
     </fieldset>
+  );
+}
+
+function MethodField({
+  name,
+  label,
+  value,
+}: {
+  name: string;
+  label: string;
+  value: PlanSettings["search_method"];
+}) {
+  return (
+    <label className="block space-y-1">
+      <span>{label}</span>
+      <NativeSelect name={name} defaultValue={value} className="w-full">
+        {Object.entries(METHODS).map(([method, title]) => (
+          <option key={method} value={method}>
+            {title}
+          </option>
+        ))}
+      </NativeSelect>
+    </label>
   );
 }
 
@@ -193,6 +217,7 @@ function settingsFrom(form: FormData, format: Format): PlanSettings {
       comments: number("comments"),
       invented: number("invented"),
     },
+    study_method: form.get("study_method") as PlanSettings["study_method"],
     search_method: form.get("search_method") as PlanSettings["search_method"],
     search_counts: Object.fromEntries(
       format.searches.map(({ name }) => [name, number(countField(name))]),

@@ -378,9 +378,8 @@ async def test_hooks_can_be_narrowed_to_hits_of_the_same_format(session):
     assert only.source_id == hit.id
 
 
-async def test_the_rest_of_a_source_has_nothing_twice(session):
+async def test_a_source_is_read_from_beginning_to_end(session):
     hit = await fill_library(session)
-    found = await search.find(session, "MRI scanned arms", library="facts", count=1)
-    rest = await search.rest_of_sources(session, found)
-    assert sorted(fact.text for fact in [*found, *rest]) == sorted(FACTS)
-    assert {fact.source_id for fact in rest} == {hit.id}
+    facts = await search.facts_of(session, [hit.id])
+    assert sorted(fact.text for fact in facts) == sorted(FACTS)
+    assert {fact.source_id for fact in facts} == {hit.id}
