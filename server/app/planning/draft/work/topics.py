@@ -83,7 +83,8 @@ async def propose(
         step_id=step_id,
     )
     # A topic is known by its name from here on, so there can't be two with the same.
-    return list({candidate.topic: candidate for candidate in proposal.topics}.values())
+    proposed = {candidate.topic: candidate for candidate in proposal.topics}
+    return [candidate for topic, candidate in proposed.items() if topic not in avoid]
 
 
 async def judge(

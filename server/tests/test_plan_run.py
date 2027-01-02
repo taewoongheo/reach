@@ -194,12 +194,15 @@ async def test_a_topic_without_a_study_never_gets_its_turn(api, library):
 async def test_new_materials_are_drawn_when_no_topic_has_a_study(api, library):
     id = await start(api)
     nothing = judgement(3, source=None)
-    model = ScriptedModel(TOPICS, nothing, nothing, *UNTIL_SCRIPT, draft())
+    squats = {"topic": "squats vs lunges (quads)", "materials": []}
+    # The model is told to leave out the two that were ruled out, and proposes them anyway.
+    again = {"topics": [*TOPICS["topics"], squats]}
+    model = ScriptedModel(TOPICS, nothing, nothing, again, judgement(0), QUERIES, draft())
     await work(model)
     plan = await read(api, id)
     assert (plan["status"], step_names(plan).count("draw_materials")) == ("waiting", 2)
-    # They would only be searched for again.
     assert all(topic in model.prompts[3] for topic in (DROP_SETS, CURLS))
+    assert [topic["topic"] for topic in plan["judged"]] == [squats["topic"]]
 
 
 async def test_a_script_is_written_from_the_chosen_study_alone(session, api, library):
@@ -274,19 +277,21 @@ async def test_an_approved_topic_is_left_out_of_the_next_plan(api, library):
     id = await start(api)
     await work(ScriptedModel(*UNTIL_SCRIPT, draft()))
     await decide(api, id, "approve")
-    await start(api)
-    model = ScriptedModel(*UNTIL_SCRIPT, draft())
+    next_id = await start(api)
+    model = ScriptedModel(TOPICS, judgement(1), QUERIES, draft())
     await work(model)
     assert DROP_SETS in model.prompts[0]
+    assert (await read(api, next_id))["topic"] == CURLS
 
 
 async def test_a_topic_that_waits_for_a_person_is_left_out_too(api, library):
     await start(api)
     await work(ScriptedModel(*UNTIL_SCRIPT, draft()))
-    await start(api)
-    model = ScriptedModel(*UNTIL_SCRIPT, draft())
+    next_id = await start(api)
+    model = ScriptedModel(TOPICS, judgement(1), QUERIES, draft())
     await work(model)
     assert DROP_SETS in model.prompts[0]
+    assert (await read(api, next_id))["topic"] == CURLS
 
 
 async def test_an_old_plan_that_waits_stays_on_the_list(api, library):
@@ -366,6 +371,8 @@ async def test_plan_runs_are_not_in_the_history_of_videos(api, library):
         ({"one_source": False}, "must look for one source"),
         ({"example": "One drop set against three."}, "either a query or an example"),
         ({"query": None}, "either a query or an example"),
+        ({"hits_only": True}, "in all sources"),
+        ({"query": None, "example": "drop sets", "library": "comments"}, "facts of one source"),
     ],
 )
 def test_a_search_for_a_study_is_about_the_topic(changes, message):

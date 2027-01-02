@@ -58,6 +58,10 @@ class Search(Strict):
             "{topic}" in self.query and self.library == "facts" and self.one_source
         ):
             raise ValueError(f"the query of {self.name} must look for one source about the topic")
+        if self.query is not None and (self.same_format or self.hits_only):
+            raise ValueError(f"{self.name} looks for a study in all sources")
+        if self.one_source and self.library != "facts":
+            raise ValueError(f"{self.name} can only read the facts of one source")
         return self
 
 
