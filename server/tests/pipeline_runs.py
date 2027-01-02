@@ -1,14 +1,15 @@
 """Starting runs through the API and doing their work, with a model that only pretends."""
 
-from app.jobs.worker import Worker
-from app.pipeline import runs
-from app.pipeline.checkpoints import open_checkpointer
-from app.pipeline.executor import RunExecutor
-from app.pipeline.graph import build_graph
-from app.plan_loop.graph import build_plan_loop
+from app.engine.jobs.worker import Worker
+from app.engine.runs import store as runs
+from app.engine.runs.checkpoints import open_checkpointer
+from app.engine.runs.executor import RunExecutor
+from app.making.pipeline.graph import build_graph
+from app.making.pipeline.steps import STEPS, abandon
+from app.planning.loop.graph import build_plan_loop
 from tests.fakes import client
-from tests.planning_samples import DEADLIFT, STUCK_POINTS
 from tests.production_samples import EPISODE
+from tests.ten_days_samples import DEADLIFT, STUCK_POINTS
 
 OPTIONS = STUCK_POINTS.model_dump()
 GOOD = DEADLIFT.model_dump()
@@ -49,6 +50,8 @@ def new_worker(checkpointer, model, **options) -> Worker:
     executor = RunExecutor(
         pipeline=build_graph(checkpointer),
         plan_loop=build_plan_loop(checkpointer),
+        steps=STEPS,
+        abandon=abandon,
         llm=client(model),
     )
     return Worker({runs.JOB_KIND: executor.handler}, **options)

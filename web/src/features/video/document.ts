@@ -1,6 +1,6 @@
 import type { Schemas } from "@/lib/api-client";
 
-// The server defines and checks the document (server/app/video/document.py).
+// The server defines and checks the document (server/app/making/video/document.py).
 export type VideoDocument = Omit<Schemas["VideoDocument"], "layers"> & {
   layers: Layer[];
 };

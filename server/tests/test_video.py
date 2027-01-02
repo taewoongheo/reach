@@ -7,15 +7,16 @@ from itertools import pairwise
 import pytest
 from pydantic import ValidationError
 
-from app.planning.template import build_plan
-from app.production import narration
-from app.production.shots import Shot
+from app.making.production.pictures.shots import Shot
+from app.making.production.voice import narration
+from app.making.ten_days.template import build_plan
+from app.making.video import store
+from app.making.video.assemble import FPS, assemble
+from app.making.video.document import ImageLayer, ShapeLayer, TextLayer, VideoDocument, VideoLayer
+from app.making.video.rendering import renders
+from app.making.video.rendering.renderer import RenderError, render_frames, render_mp4
 from app.tables import AssetRow
-from app.video import renders, store
-from app.video.assemble import FPS, assemble
-from app.video.document import ImageLayer, ShapeLayer, TextLayer, VideoDocument, VideoLayer
-from app.video.renderer import RenderError, render_frames, render_mp4
-from tests.planning_samples import DEADLIFT
+from tests.ten_days_samples import DEADLIFT
 from tests.video_samples import document
 
 

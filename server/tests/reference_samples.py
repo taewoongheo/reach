@@ -9,8 +9,8 @@ from zlib import crc32
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.formats import store as formats
-from app.references import embeddings
+from app.planning.formats import store as formats
+from app.planning.references.searching import embeddings
 from app.tables import EMBEDDING_SIZE, CommentRow, FactRow, SourceRow
 
 FIRST_DAY = datetime(2026, 1, 1, tzinfo=UTC)

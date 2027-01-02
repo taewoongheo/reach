@@ -7,7 +7,7 @@ import { isVisibleAt, useEditor, usePlayerFrame } from "./editor-context";
 import { clamp } from "./edits";
 import { followPointer } from "./follow-pointer";
 
-const MAX_LENGTH = 7680; // The same limit as in server/app/video/document.py
+const MAX_LENGTH = 7680; // The same limit as in server/app/making/video/document.py
 const SNAP_PX = 8;
 
 type Snap = { x: number | null; y: number | null };

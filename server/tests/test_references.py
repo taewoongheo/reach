@@ -7,16 +7,18 @@ import httpx
 import pytest
 from sqlalchemy import func, select
 
+from app.common.process import Completed
 from app.config import settings
-from app.formats import store as formats
-from app.formats.comparison import COMPARISON
-from app.formats.schema import Format
-from app.process import Completed
-from app.references import collect, embeddings, monid, reader, search, store, tiktok
-from app.references.lock import AlreadyRunning, only_one
-from app.references.papers import parse_papers
-from app.references.performance import performances
-from app.references.tiktok import Comment
+from app.planning.formats import store as formats
+from app.planning.formats.comparison import COMPARISON
+from app.planning.formats.schema import Format
+from app.planning.references.collecting import collect, monid, store, tiktok
+from app.planning.references.collecting.papers import parse_papers
+from app.planning.references.collecting.tiktok import Comment
+from app.planning.references.lock import AlreadyRunning, only_one
+from app.planning.references.performance import performances
+from app.planning.references.reading import reader
+from app.planning.references.searching import embeddings, search
 from app.tables import CommentRow, FactRow, FormatRow, SourceRow
 from tests.fakes import ScriptedModel, client
 from tests.reference_samples import (

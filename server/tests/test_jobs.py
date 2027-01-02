@@ -5,8 +5,8 @@ from datetime import timedelta
 from sqlalchemy import func, select, update
 
 from app.db import SessionLocal
-from app.jobs import queue
-from app.jobs.worker import JobHandler, Worker
+from app.engine.jobs import queue
+from app.engine.jobs.worker import JobHandler, Worker
 from app.tables import JobRow
 
 

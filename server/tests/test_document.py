@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.slideshow.document import (
+from app.making.slideshow.document import (
     Shadow,
     ShapePlacement,
     SlideDocument,

@@ -1,6 +1,6 @@
 # Slide document
 
-The one JSON contract shared by the AI pipeline, the renderer, and the editor. It is defined with Pydantic in `server/app/slideshow/document.py`; the frontend's TS types are generated from it.
+The one JSON contract shared by the AI pipeline, the renderer, and the editor. It is defined with Pydantic in `server/app/making/slideshow/document.py`; the frontend's TS types are generated from it.
 
 A document defines each element once (`elements`). Slides place elements by id and carry only what differs on that slide: the content and any overrides (`placements`).
 

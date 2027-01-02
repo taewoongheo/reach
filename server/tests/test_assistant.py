@@ -6,18 +6,17 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
-from app.assistant import drafts
-from app.assistant.service import AssistantRequest, answer
-from app.assistant.tools import describe_changes
 from app.config import settings
 from app.db import SessionLocal
-from app.llm.claude_cli import ClaudeCLI, EventStream
-from app.llm.client import get_llm
-from app.llm.model import FinishedWork, LLMError, TextWritten, ToolServer, ToolUsed, Usage
+from app.engine.llm.claude_cli import ClaudeCLI, EventStream
+from app.engine.llm.client import get_llm
+from app.engine.llm.model import FinishedWork, LLMError, TextWritten, ToolServer, ToolUsed, Usage
 from app.main import app
-from app.tables import LLMCallRow
-from app.video import store
-from app.video.commands import (
+from app.making.assistant import drafts
+from app.making.assistant.service import AssistantRequest, answer
+from app.making.assistant.tools import describe_changes
+from app.making.video import store
+from app.making.video.commands import (
     CommandError,
     CopyLayer,
     RemoveLayers,
@@ -25,7 +24,8 @@ from app.video.commands import (
     UpdateLayers,
     apply,
 )
-from app.video.document import TextLayer, VideoDocument
+from app.making.video.document import TextLayer, VideoDocument
+from app.tables import LLMCallRow
 from tests import fakes
 
 

@@ -4,14 +4,15 @@ import asyncio
 import logging
 import signal
 
-from app.jobs.worker import Worker
-from app.llm.client import llm
-from app.pipeline import runs
-from app.pipeline.checkpoints import open_checkpointer
-from app.pipeline.executor import RunExecutor
-from app.pipeline.graph import build_graph
-from app.plan_loop.graph import build_plan_loop
-from app.video import renders
+from app.engine.jobs.worker import Worker
+from app.engine.llm.client import llm
+from app.engine.runs import store as runs
+from app.engine.runs.checkpoints import open_checkpointer
+from app.engine.runs.executor import RunExecutor
+from app.making.pipeline.graph import build_graph
+from app.making.pipeline.steps import STEPS, abandon
+from app.making.video.rendering import renders
+from app.planning.loop.graph import build_plan_loop
 
 
 async def main() -> None:
@@ -20,6 +21,8 @@ async def main() -> None:
         executor = RunExecutor(
             pipeline=build_graph(checkpointer),
             plan_loop=build_plan_loop(checkpointer),
+            steps=STEPS,
+            abandon=abandon,
             llm=llm,
         )
         worker = Worker({runs.JOB_KIND: executor.handler, renders.JOB_KIND: renders.handler})

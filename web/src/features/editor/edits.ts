@@ -11,7 +11,7 @@ import { areCopies, sharedChanges } from "./elements";
 
 // Every function here returns a new value and changes nothing it was given.
 
-// The same limits as in server/app/video/document.py
+// The same limits as in server/app/making/video/document.py
 const MAX_FRAMES = 108_000;
 export const MAX_LAYERS = 200;
 const MAX_WORD_STARTS = 200;

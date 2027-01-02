@@ -4,13 +4,13 @@ import pytest
 from pydantic import SecretStr
 
 from app.config import settings
-from app.planning.template import build_plan
-from app.production import narration
-from app.production.shots import write_shots
+from app.making.production.pictures.shots import write_shots
+from app.making.production.voice import narration
+from app.making.ten_days.template import build_plan
 from tests.fakes import ScriptedModel, client
 from tests.pipeline_runs import BAD, GOOD, OPTIONS, start, work
-from tests.planning_samples import DEADLIFT
 from tests.production_samples import EPISODE
+from tests.ten_days_samples import DEADLIFT
 
 PLAN = build_plan("deadlift", DEADLIFT)
 VOICE = narration.estimate(narration.write_script(PLAN))

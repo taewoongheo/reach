@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from app.process import ProcessTimeout, run_process
+from app.common.process import ProcessTimeout, run_process
 
 
 async def test_returns_output_and_exit_code():
@@ -62,7 +62,7 @@ async def test_a_program_left_behind_by_a_finished_one_is_stopped(tmp_path):
 async def test_cancelling_twice_still_stops_a_program_that_ignores_the_first_signal(
     tmp_path, monkeypatch
 ):
-    monkeypatch.setattr("app.process.GRACE_SECONDS", 0.5)
+    monkeypatch.setattr("app.common.process.GRACE_SECONDS", 0.5)
     survived = tmp_path / "survived"
     script = f"trap '' TERM; sleep 2; touch {survived}"
     task = asyncio.create_task(run_process(["sh", "-c", script], timeout=10))

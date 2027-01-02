@@ -99,7 +99,7 @@
   /* The canvas: cool like morning light in an empty gym, so the painted fibres are what is warm. */
   --board: oklch(0.945 0.009 245);
   --board-dot: oklch(0.86 0.014 245);
-  /* The room the character stands in, the same as ROOM in server/app/video/assemble.py. */
+  /* The room the character stands in, the same as ROOM in server/app/making/video/assemble.py. */
   --room: #93c5e3;
   --fibre: oklch(0.75 0.16 55);
   --fibre-light: oklch(0.82 0.13 72);

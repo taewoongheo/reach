@@ -3,7 +3,7 @@ import uuid
 
 import pytest
 
-from app.assets import files
+from app.making.assets import files
 
 
 def make_media(path, *arguments) -> bytes:

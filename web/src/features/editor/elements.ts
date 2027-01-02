@@ -5,7 +5,7 @@ import type { Layer, VideoDocument } from "@/features/video/document";
  * a copy is, when it is shown and what it says stay its own.
  */
 
-// The same lists as in server/app/video/elements.py
+// The same lists as in server/app/making/video/elements.py
 const EVERY_KIND = ["width", "height", "opacity"];
 const LOOK: Record<Layer["kind"], string[]> = {
   text: [

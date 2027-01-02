@@ -1,6 +1,6 @@
 """What the model answers when it is asked how to draw the deadlift episode."""
 
-from app.production.shots import LIT, EpisodeDraft, ShotDraft
+from app.making.production.pictures.shots import LIT, EpisodeDraft, ShotDraft
 
 
 def shot(slot: str, **changes) -> ShotDraft:

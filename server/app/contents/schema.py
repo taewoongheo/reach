@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, HttpUrl, model_validator
 
-from app.planning.schema import Exercise
+from app.making.ten_days.schema import Exercise
 from app.tables import Platform, RunStatus
 
 HOSTS: dict[Platform, tuple[str, ...]] = {

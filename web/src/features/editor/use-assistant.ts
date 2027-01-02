@@ -19,7 +19,7 @@ export type ChatMessage = {
   problem?: string;
 };
 
-const MAX_HISTORY = 20; // The same limit as in server/app/assistant/service.py
+const MAX_HISTORY = 20; // The same limit as in server/app/making/assistant/service.py
 
 /** A conversation with the assistant about the open video. It lasts as long as the page. */
 export function useAssistant() {

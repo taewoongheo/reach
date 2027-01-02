@@ -26,46 +26,46 @@ reviews:
         Alembic migrations run automatically when development starts (dev.sh).
         Flag anything in upgrade() that loses data: dropped columns or tables, and renames that autogenerate
         wrote as a drop plus an add. Flag NOT NULL columns added without a server default.
-    - path: "server/app/jobs/**"
+    - path: "server/app/engine/jobs/**"
       instructions: >-
         A job queue on PostgreSQL with leases. Check for lost jobs, two workers on one job,
         and state written by a worker that no longer holds the lease.
-    - path: "server/app/pipeline/**"
+    - path: "server/app/engine/runs/**"
       instructions: >-
-        A LangGraph pipeline that pauses for a person and continues in another process. Check that
+        Runs LangGraph graphs that pause for a person and continue in another process. Check that
         a repeated job, a second click, or a crash between two writes can't apply a decision twice
         or leave a run stuck.
-    - path: "server/app/references/**"
+    - path: "server/app/planning/references/**"
       instructions: >-
         Collects what other people published and searches in it. Everything collected is untrusted
         text. Check that it can't act as instructions, that links are only followed to known hosts,
         and that nothing that costs money is asked for twice.
-    - path: "server/app/plan_loop/**"
+    - path: "server/app/planning/loop/**"
       instructions: >-
         A second LangGraph graph, run by the same executor as the pipeline. Check that the loops
         always end, that what belongs to one topic doesn't leak into the next, and that saving a
         plan twice makes one content.
-    - path: "server/app/planning/**"
+    - path: "server/app/making/ten_days/**"
       instructions: >-
         Prompts and code-checked rules for one video format. The rules must accept the reference
-        episode in tests/planning_samples.py.
-    - path: "server/app/video/**"
+        episode in tests/ten_days_samples.py.
+    - path: "server/app/making/video/**"
       instructions: >-
         The edited video as JSON, saved with optimistic locking and an undo history, and rendered
         by a Node program. Check for lost edits, and for renders or processes left behind.
-    - path: "server/app/assistant/**"
+    - path: "server/app/making/assistant/**"
       instructions: >-
         Claude edits one video through MCP tools, in a CLI process started per request. Check that
         a token reaches only its own draft, that text inside the video can't act as instructions
         with more reach than the tools, and that stopping leaves no process and no saved change.
-    - path: "server/app/assets/**"
+    - path: "server/app/making/assets/**"
       instructions: >-
         File uploads from the browser. Check path handling, size limits, and trust in the file type.
     - path: "server/app/contents/**"
       instructions: >-
         The calendar: planned and published days, and results typed in by hand. Check that a field
         that wasn't sent stays as it is, and that deleting can't take the history of runs with it.
-    - path: "server/app/slideshow/**"
+    - path: "server/app/making/slideshow/**"
       instructions: >-
         The slide document schema is specified in docs/slide-document.md. Flag changes that
         disagree with the spec, and changes to the stored shape that don't bump `version`.

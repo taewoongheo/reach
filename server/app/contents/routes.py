@@ -10,7 +10,7 @@ from sqlalchemy.orm import selectinload
 
 from app.contents.schema import Content, ContentChanges, ContentRun, NewContent, NewPosts
 from app.db import SessionDep
-from app.pipeline import runs
+from app.engine.runs import store as runs
 from app.tables import ContentRow, PlanRow, PostRow
 
 router = APIRouter(prefix="/contents", tags=["contents"])

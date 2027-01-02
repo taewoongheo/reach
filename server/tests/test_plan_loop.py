@@ -7,15 +7,15 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from app.formats.comparison import COMPARISON
-from app.llm.model import LLMError
-from app.pipeline import runs
-from app.pipeline.step import StepContext
-from app.plan_loop import materials, script, topics
-from app.plan_loop.settings import PlanSettings
-from app.plan_loop.state import Answer, Evidence, JudgedTopic, Line
-from app.plan_loop.steps import DrawMaterialsInput, SavePlanInput, draw_materials, save_plan
-from app.references import embeddings
+from app.engine.llm.model import LLMError
+from app.engine.runs import store as runs
+from app.engine.runs.step import StepContext
+from app.planning.formats.comparison import COMPARISON
+from app.planning.loop.settings import PlanSettings
+from app.planning.loop.state import Answer, Evidence, JudgedTopic, Line
+from app.planning.loop.steps import DrawMaterialsInput, SavePlanInput, draw_materials, save_plan
+from app.planning.loop.work import materials, script, topics
+from app.planning.references.searching import embeddings
 from app.tables import PlanRow, RunRow
 from tests.fakes import ScriptedModel, client
 from tests.pipeline_runs import step_names, work

@@ -70,7 +70,7 @@ export function DraftRow({ data: { places, onClose } }: NodeProps<DraftNode>) {
             name="exercise"
             aria-label="운동 이름 (영어)"
             placeholder="deadlift"
-            // The same as in server/app/planning/schema.py
+            // The same as in server/app/making/ten_days/schema.py
             pattern="[A-Za-z][A-Za-z\-]*( +[A-Za-z\-]+){0,7} *"
             title="영어로 여덟 단어까지. 대사에 그대로 들어갑니다."
             maxLength={60}

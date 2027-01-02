@@ -4,8 +4,8 @@ import pytest
 from pydantic import BaseModel, field_validator
 from sqlalchemy import select
 
-from app.llm.claude_cli import ClaudeCLI, parse_result
-from app.llm.model import LLMError, Usage
+from app.engine.llm.claude_cli import ClaudeCLI, parse_result
+from app.engine.llm.model import LLMError, Usage
 from app.tables import LLMCallRow
 from tests.fakes import ScriptedModel, client
 

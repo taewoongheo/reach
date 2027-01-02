@@ -1,4 +1,4 @@
-from app.video.document import TextLayer, VideoDocument
+from app.making.video.document import TextLayer, VideoDocument
 
 
 def document(text: str = "hello") -> VideoDocument:

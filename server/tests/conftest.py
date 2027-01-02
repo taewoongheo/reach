@@ -24,9 +24,10 @@ from sqlalchemy.ext.asyncio import create_async_engine  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.db import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
-from app.production import muse, scenes  # noqa: E402
+from app.making.production.pictures import muse, scenes  # noqa: E402
+from app.making.video import store  # noqa: E402
+from app.making.video.rendering import renders  # noqa: E402
 from app.tables import Base, ContentRow, RunRow  # noqa: E402
-from app.video import renders, store  # noqa: E402
 from tests.fakes import PretendMuse, pretend_client, pretend_to_render  # noqa: E402
 from tests.video_samples import document  # noqa: E402
 

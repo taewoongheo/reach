@@ -6,17 +6,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.assets.routes import router as assets_router
-from app.assistant.routes import router as assistant_router
-from app.assistant.tools import server as tool_server
 from app.config import settings
 from app.contents.posts import router as posts_router
 from app.contents.routes import router as contents_router
-from app.pipeline.experiments import router as experiments_router
-from app.pipeline.routes import router as pipeline_router
-from app.plan_loop.routes import router as plan_loop_router
-from app.slideshow.routes import router as slideshow_router
-from app.video.routes import router as video_router
+from app.making.assets.routes import router as assets_router
+from app.making.assistant.routes import router as assistant_router
+from app.making.assistant.tools import server as tool_server
+from app.making.pipeline.api.experiments import router as experiments_router
+from app.making.pipeline.api.routes import router as pipeline_router
+from app.making.slideshow.routes import router as slideshow_router
+from app.making.video.routes import router as video_router
+from app.planning.loop.api.routes import router as plan_loop_router
 
 # Stateless: every tool call carries its own token, so the server has no sessions to keep.
 tool_app = tool_server.streamable_http_app(

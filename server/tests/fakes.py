@@ -6,8 +6,8 @@ from typing import Any
 
 import httpx
 
-from app.llm.client import LLMClient
-from app.llm.model import Completion, Usage
+from app.engine.llm.client import LLMClient
+from app.engine.llm.model import Completion, Usage
 
 Answer = dict[str, Any] | Exception | Callable[[], Any]
 

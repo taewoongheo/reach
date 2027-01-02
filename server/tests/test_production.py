@@ -11,22 +11,24 @@ import pytest
 from pydantic import SecretStr, ValidationError
 from sqlalchemy import select
 
-from app.assets import files
 from app.config import settings
-from app.pipeline.step import RunContext, perform
-from app.pipeline.steps import STEPS
-from app.planning.template import build_plan
-from app.production import muse, narration, provider, scenes, speech, word_times
-from app.production.background import remove_background
-from app.production.provider import ProviderError
-from app.production.scenes import SceneError, make_scenes
-from app.production.shots import EpisodeDraft, write_shots
-from app.production.word_times import HeardWord, ListeningError, match
+from app.engine.runs.step import RunContext, perform
+from app.making.assets import files
+from app.making.pipeline.steps import STEPS
+from app.making.production import provider
+from app.making.production.pictures import muse, scenes
+from app.making.production.pictures.background import remove_background
+from app.making.production.pictures.scenes import SceneError, make_scenes
+from app.making.production.pictures.shots import EpisodeDraft, write_shots
+from app.making.production.provider import ProviderError
+from app.making.production.voice import narration, speech, word_times
+from app.making.production.voice.word_times import HeardWord, ListeningError, match
+from app.making.ten_days.template import build_plan
+from app.making.video import store
 from app.tables import AssetRow, ContentRow, GenerationRow, RunRow
-from app.video import store
 from tests.fakes import ScriptedModel, client, pretend_client
-from tests.planning_samples import DEADLIFT
 from tests.production_samples import EPISODE, SLOTS
+from tests.ten_days_samples import DEADLIFT
 
 PLAN = build_plan("deadlift", DEADLIFT)
 VIDEOS = {"hook", "day3_motion", "day6_learning"}

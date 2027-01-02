@@ -11,18 +11,24 @@ reach/
 │  └─ app/
 │     ├─ main.py       The API
 │     ├─ worker.py     The process that does the long work
-│     ├─ jobs/         Job queue in PostgreSQL
+│     ├─ planning/     What to make
+│     │  ├─ loop/        From what others published to a topic and a script: the steps and their order
+│     │  ├─ references/  Videos, comments and studies of others: collecting, reading, searching
+│     │  ├─ formats/     Kinds of video that are made again and again, described as data
+│     │  └─ evaluation/  How good the search and the scripts are
+│     ├─ making/       From a plan to a video
+│     │  ├─ pipeline/    The steps of a video and their order
+│     │  ├─ ten_days/    Prompts and rules for the "10 days" series
+│     │  ├─ production/  The voice, the pictures, and the clips, from paid services
+│     │  ├─ video/       The edited video as data, its history, and rendering
+│     │  ├─ assistant/   Editing by talking: the tools Claude gets, and the conversation
+│     │  └─ assets/      Uploaded pictures, clips, and sounds
+│     ├─ engine/       What both are built on
+│     │  ├─ jobs/        Job queue in PostgreSQL
+│     │  ├─ runs/        Doing the steps of a run one by one, and the record of it
+│     │  └─ llm/         Every language model call goes through here
 │     ├─ contents/     What to publish when, where it was posted, and how it did
-│     ├─ references/   Videos, comments and studies of others: collecting, searching, comparing
-│     ├─ formats/      Kinds of video that are made again and again, described as data
-│     ├─ plan_loop/    From what others published to a topic and a script
-│     ├─ pipeline/     The steps of a video, their order, and the record of each run
-│     ├─ planning/     Prompts and rules for the "10 days" series
-│     ├─ production/   The voice, the pictures, and the clips, from paid services
-│     ├─ video/        The edited video as data, its history, and rendering
-│     ├─ assistant/    Editing by talking: the tools Claude gets, and the conversation
-│     ├─ assets/       Uploaded pictures, clips, and sounds
-│     └─ llm/          Every language model call goes through here
+│     └─ common/       Small helpers
 ├─ web/                Next.js · React · TypeScript · Tailwind CSS
 │  ├─ src/features/    One folder per part of the dashboard
 │  └─ scripts/         The Remotion renderer the server calls
@@ -31,6 +37,8 @@ reach/
 ├─ dev.sh              Starts everything
 └─ todo.md             What is built and what comes next
 ```
+
+`planning/` and `making/` don't import each other, and `engine/` imports neither. A test checks that.
 
 The browser talks only to the API. Work that takes longer than a request (planning, making pictures, rendering) is saved as a job, and the worker picks it up, so restarting the API never interrupts it.
 
@@ -79,23 +87,23 @@ pick a format → draw materials → turn them into topics → judge the topics 
 It needs something to read first. Run these in `server/`, in this order:
 
 ```bash
-uv run python -m app.references formats
+uv run python -m app.planning.references formats
 ```
 
 ```bash
-uv run python -m app.references accounts
+uv run python -m app.planning.references accounts
 ```
 
 ```bash
-uv run python -m app.references papers
+uv run python -m app.planning.references papers
 ```
 
 ```bash
-uv run python -m app.references comments
+uv run python -m app.planning.references comments
 ```
 
 ```bash
-uv run python -m app.references read
+uv run python -m app.planning.references read
 ```
 
 `accounts` and `comments` cost money: they use [Monid](https://monid.ai), whose `monid` command must be logged in. What was paid for is kept in `data/collected/` and never asked for twice. `read` takes the facts out with a language model, and may be stopped and started again. `read --empty` also tries those again that gave nothing.
@@ -103,7 +111,7 @@ uv run python -m app.references read
 ### Measuring it
 
 ```bash
-uv run python -m app.plan_loop search
+uv run python -m app.planning.evaluation search
 ```
 
 This looks for the source of 105 saved cases with each way to search, and prints how often it is among the first k facts. On 1,800 sources with 14,000 facts:
@@ -117,7 +125,7 @@ This looks for the source of 105 saved cases with each way to search, and prints
 The script is written from 30 facts, and there the three are equal within the noise of 105 cases, so the simplest one is the default. What did help was asking for shorter queries: with the first prompt, recall@30 of the embedding search was 0.70.
 
 ```bash
-uv run python -m app.plan_loop scripts
+uv run python -m app.planning.evaluation scripts
 ```
 
 This gives a stronger model one of our scripts and one of the account the format was taken from, without saying which is which. At 50% it can only guess. At first it found the original in 79% of 28 pairs, and the reasons it gave led to the changes in the format and the prompt. After them it was 53% of 30.
