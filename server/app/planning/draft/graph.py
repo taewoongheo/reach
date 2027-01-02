@@ -1,14 +1,15 @@
 """The order of the steps, from an empty page to an approved script.
 
-pick_format → draw_materials → propose_topics → judge_topics → pick_topic → write_queries
-                 ↑    ↑               │                            ↑              ↓
-                 │    └── no topic ───┘                            │        find_evidence
-                 │                                                 │              ↓
-                 └────────── no topic left ─────── next topic ─────┤   ┌→ write_script
-                                                                   │   │          ↓
-                                                      can't be used┤   ├─ fix ─ check_script
-                                                                   │   │          ↓
-                                       save_plan ← approve ── another ─┴ revise ─ approve_script
+pick_format → draw_materials → propose_topics → find_studies → judge_topics → pick_topic
+→ write_queries → find_evidence → write_script → check_script → approve_script → save_plan
+
+The ways back:
+
+propose_topics   no topic                     → draw_materials
+judge_topics     none that can be made        → draw_materials
+check_script     a mistake that can be fixed  → write_script
+approve_script   a person wants it different  → write_script
+either of them   the topic has to go          → pick_topic, or draw_materials when none is left
 """
 
 # The state fills up step by step, so the type calls every key optional. By the time one of the
@@ -35,8 +36,9 @@ def build_plan_graph(checkpointer: BaseCheckpointSaver | None = None) -> RunGrap
     graph.add_edge(START, "pick_format")
     graph.add_edge("pick_format", "draw_materials")
     graph.add_edge("draw_materials", "propose_topics")
-    graph.add_conditional_edges("propose_topics", after_topics, ["judge_topics", "draw_materials"])
-    graph.add_edge("judge_topics", "pick_topic")
+    graph.add_conditional_edges("propose_topics", after_topics, ["find_studies", "draw_materials"])
+    graph.add_edge("find_studies", "judge_topics")
+    graph.add_conditional_edges("judge_topics", next_topic, ["pick_topic", "draw_materials"])
     graph.add_edge("pick_topic", "write_queries")
     graph.add_edge("write_queries", "find_evidence")
     graph.add_edge("find_evidence", "write_script")
@@ -56,7 +58,7 @@ def build_plan_graph(checkpointer: BaseCheckpointSaver | None = None) -> RunGrap
 
 
 def after_topics(state: PlanState) -> str:
-    return "judge_topics" if state["candidates"] else "draw_materials"
+    return "find_studies" if state["candidates"] else "draw_materials"
 
 
 def after_check(state: PlanState) -> str:
@@ -79,5 +81,5 @@ def after_approval(state: PlanState) -> str:
 
 
 def next_topic(state: PlanState) -> str:
-    """The topic can't be used. Take the next best one, or begin again when none is left."""
+    """Take the best topic that is left, or begin again when there is none."""
     return "pick_topic" if state["waiting"] else "draw_materials"

@@ -11,6 +11,7 @@ PlanStepName = Literal[
     "pick_format",
     "draw_materials",
     "propose_topics",
+    "find_studies",
     "judge_topics",
     "pick_topic",
     "write_queries",
@@ -46,6 +47,8 @@ class Answer(BaseModel):
 
 class JudgedTopic(Candidate):
     answers: list[Answer]
+    # The source its script is made from.
+    study: uuid.UUID | None = None
 
     @property
     def passes(self) -> bool:
@@ -97,9 +100,13 @@ class PlanState(TypedDict, total=False):
     # How many times materials were drawn since a person last looked at a script.
     draws: int
     candidates: list[dict[str, Any]]
+    # For each topic, the sources that may hold a study about it, closest first.
+    sources: dict[str, list[str]]
     # Every topic with its answers, and the good ones that wait for their turn, best first.
     judged: list[dict[str, Any]]
     waiting: list[dict[str, Any]]
+    # The topics of this run that can't be made, so that they aren't proposed again.
+    ruled_out: list[str]
     topic: dict[str, Any]
     # The topics this run has already taken on, the current one included.
     tried: list[str]

@@ -176,8 +176,9 @@ def _ratios_of(numbers: Iterable[float]) -> list[float]:
 def _mixed_sources(
     format: Format, written: Mapping[str, Line], evidence: Sequence[Evidence]
 ) -> Iterator[str]:
-    sources = {item.number: item.source_id for item in evidence}
+    """A comment or a first line that is named as well does no harm: no number is taken from it."""
     for search in format.searches:
+        sources = {item.number: item.source_id for item in evidence if item.search == search.name}
         lines = [written[name] for name in search.slots if name in written]
         used = {sources[number] for line in lines for number in line.evidence if number in sources}
         if search.one_source and len(used) > 1:

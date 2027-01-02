@@ -30,6 +30,11 @@ async def pretend_to_embed(texts: Sequence[str]) -> list[list[float]]:
     return [_vector(text) for text in texts]
 
 
+async def keep_the_order(question: str, texts: Sequence[str]) -> list[float]:
+    """A reranker that agrees with the search before it."""
+    return [-float(place) for place in range(len(texts))]
+
+
 def _vector(text: str) -> list[float]:
     vector = [0.0] * EMBEDDING_SIZE
     for word in re.findall(r"[a-z0-9]+", text.lower()):

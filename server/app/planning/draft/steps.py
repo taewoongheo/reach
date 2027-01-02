@@ -77,6 +77,7 @@ class ProposeTopicsInput(StepInput):
     is_exploration: bool
     materials: list[Material]
     tried: list[str] = []
+    ruled_out: list[str] = []
 
 
 async def propose_topics(given: ProposeTopicsInput, context: StepContext) -> PlanState:
@@ -86,26 +87,56 @@ async def propose_topics(given: ProposeTopicsInput, context: StepContext) -> Pla
         context.llm,
         given.format,
         given.materials,
-        avoid=[*others, *given.tried],
+        avoid=[*others, *given.tried, *given.ruled_out],
         invent=given.settings.exploration.invented if given.is_exploration else 0,
         step_id=context.step_id,
     )
     return {"candidates": [candidate.model_dump() for candidate in candidates]}
 
 
+class FindStudiesInput(StepInput):
+    settings: PlanSettings
+    format: Format
+    candidates: list[Candidate]
+
+
+async def find_studies(given: FindStudiesInput, context: StepContext) -> PlanState:
+    """Look for every topic, because one that nobody has tested can't be made."""
+    async with SessionLocal() as session:
+        sources = {
+            candidate.topic: await evidence.find_studies(
+                session, given.format, candidate.topic, given.settings
+            )
+            for candidate in given.candidates
+        }
+    return {"sources": {topic: list(map(str, found)) for topic, found in sources.items()}}
+
+
 class JudgeTopicsInput(StepInput):
     format: Format
     candidates: list[Candidate]
-    materials: list[Material]
+    sources: dict[str, list[uuid.UUID]]
+    ruled_out: list[str] = []
 
 
 async def judge_topics(given: JudgeTopicsInput, context: StepContext) -> PlanState:
+    async with SessionLocal() as session:
+        studies = {
+            topic: await evidence.read_sources(session, source_ids)
+            for topic, source_ids in given.sources.items()
+        }
     judged = await topics.judge(
-        context.llm, given.format, given.candidates, given.materials, step_id=context.step_id
+        context.llm, given.format, given.candidates, studies, step_id=context.step_id
     )
+    waiting = topics.rank(judged)
+    usable = {topic.topic for topic in waiting}
     return {
-        "judged": [topic.model_dump() for topic in judged],
-        "waiting": [topic.model_dump() for topic in topics.rank(judged)],
+        "judged": [topic.model_dump(mode="json") for topic in judged],
+        "waiting": [topic.model_dump(mode="json") for topic in waiting],
+        "ruled_out": [
+            *given.ruled_out,
+            *(topic.topic for topic in judged if topic.topic not in usable),
+        ],
     }
 
 
@@ -118,8 +149,8 @@ async def pick_topic(given: PickTopicInput, context: StepContext) -> PlanState:
     """Take the best topic that is left, and forget everything about the one before it."""
     topic, *waiting = given.waiting
     return {
-        "topic": topic.model_dump(),
-        "waiting": [other.model_dump() for other in waiting],
+        "topic": topic.model_dump(mode="json"),
+        "waiting": [other.model_dump(mode="json") for other in waiting],
         "tried": [*given.tried, topic.topic],
         "queries": {},
         "evidence": [],
@@ -148,13 +179,19 @@ class FindEvidenceInput(StepInput):
     settings: PlanSettings
     format_id: uuid.UUID
     format: Format
+    topic: JudgedTopic
     queries: dict[str, str]
 
 
 async def find_evidence(given: FindEvidenceInput, context: StepContext) -> PlanState:
     async with SessionLocal() as session:
         found = await evidence.find(
-            session, given.format, given.format_id, given.queries, given.settings
+            session,
+            given.format,
+            given.format_id,
+            given.queries,
+            given.settings,
+            study=given.topic.study,
         )
     return {"evidence": [item.model_dump(mode="json") for item in found]}
 
@@ -257,6 +294,7 @@ STEPS: dict[str, Step] = {
     "pick_format": Step(pick_format, PickFormatInput),
     "draw_materials": Step(draw_materials, DrawMaterialsInput),
     "propose_topics": Step(propose_topics, ProposeTopicsInput),
+    "find_studies": Step(find_studies, FindStudiesInput),
     "judge_topics": Step(judge_topics, JudgeTopicsInput),
     "pick_topic": Step(pick_topic, PickTopicInput),
     "write_queries": Step(write_queries, WriteQueriesInput),

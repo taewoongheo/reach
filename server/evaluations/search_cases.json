@@ -1,527 +1,422 @@
 [
   {
     "topic": "bench press vs push ups (chest)",
-    "query": "A study compared bench press with push ups and measured chest muscle growth.",
     "source_url": "https://www.tiktok.com/@dr_sapien/video/7705150871205596448"
   },
   {
     "topic": "lower protein vs higher protein during a big calorie deficit (fat loss and muscle gain)",
-    "query": "A study compared lower protein with higher protein during a large calorie deficit and measured fat loss and muscle gain.",
     "source_url": "https://www.tiktok.com/@dialedlift/video/7723019630809304338"
   },
   {
     "topic": "calf raises stopped at failure vs continuing with lengthened partial reps past failure (calves)",
-    "query": "A study compared calf raises stopped at failure with calf raises continued into lengthened partial reps past failure and measured calf muscle growth.",
     "source_url": "https://www.tiktok.com/@tekio_app/video/7717030232712023335"
   },
   {
     "topic": "pull ups vs barbell rows (back width and thickness)",
-    "query": "A study compared pull-ups with barbell rows and measured back muscle growth in the lats and upper back.",
     "source_url": "https://www.tiktok.com/@dr_sapien/video/7699953783807167776"
   },
   {
     "topic": "8 reps stopping 3 shy of failure vs 6 reps stopping 1 shy of failure, same weight (biceps growth)",
-    "query": "A study compared sets stopped well short of failure with sets stopped one rep short of failure, using the same weight, and measured biceps growth.",
     "source_url": "https://www.tiktok.com/@torq.method/video/7719625066824224020"
   },
   {
     "topic": "split routine vs full body 5 days a week (biceps and quads size)",
-    "query": "A study compared a split routine with full body training five days a week and measured biceps and quadriceps muscle growth.",
     "source_url": "https://www.tiktok.com/@tekio_app/video/7715880764289649953"
   },
   {
     "topic": "single arm high row vs lat pulldown (lats)",
-    "query": "A study compared single arm high rows with lat pulldowns and measured lat muscle activation and growth.",
     "source_url": "https://www.tiktok.com/@_dylanharrigan/video/7694046717490072852"
   },
   {
     "topic": "behind-the-back curl vs preacher curl (biceps)",
-    "query": "A study compared behind-the-back curls with preacher curls and measured biceps growth.",
     "source_url": "https://www.tiktok.com/@dr_jimstoppani/video/7719042556184612110"
   },
   {
     "topic": "seated leg curl vs lying leg curl (hamstrings)",
-    "query": "A study compared seated leg curls with lying leg curls and measured hamstring muscle growth.",
     "source_url": "https://www.tiktok.com/@pennateapp/video/7721393945233706270"
   },
   {
     "topic": "ChatGPT free-weight 4-day upper/lower split vs machine and cable swap 4-day split (full-body muscle coverage and spinal load)",
-    "query": "A study compared free-weight upper/lower split training with machine and cable split training and measured muscle growth across the body and spinal load.",
     "source_url": "https://www.tiktok.com/@pennateapp/video/7723646210002767135"
   },
   {
     "topic": "nonstop training vs 6 weeks on and 3 weeks off (chest and triceps size and strength, bench press)",
-    "query": "A study compared continuous bench press training with training in blocks followed by a break, and measured chest and triceps size and bench strength.",
     "source_url": "https://www.tiktok.com/@throttr/video/7721889853809593620"
   },
   {
     "topic": "training sore arms again after 3 days vs resting a week (biceps recovery)",
-    "query": "A study compared training sore biceps again after a few days with resting longer, and measured muscle recovery, soreness and strength.",
     "source_url": "https://www.tiktok.com/@throttr/video/7722075962158107922"
   },
   {
     "topic": "creatine loading week vs low daily dose (muscle creatine stores)",
-    "query": "A study compared a creatine loading week with a low daily creatine dose and measured muscle creatine stores.",
     "source_url": "https://www.tiktok.com/@trainiq.lab/video/7718700064171904264"
   },
   {
     "topic": "straight-arm lateral raises vs bent-elbow lateral raises (shoulders)",
-    "query": "A study compared straight-arm lateral raises with bent-elbow lateral raises and measured side delt muscle activation and shoulder growth.",
     "source_url": "https://www.tiktok.com/@dialedlift/video/7722731620771302663"
   },
   {
     "topic": "deep squats vs half squats (quads and glutes)",
-    "query": "A study compared deep squats with half squats and measured quadriceps and glute muscle growth.",
     "source_url": "https://www.tiktok.com/@dialedlift/video/7714461683107810578"
   },
   {
     "topic": "overhead extensions vs pushdowns (triceps growth)",
-    "query": "A study compared overhead triceps extensions with cable pushdowns and measured triceps muscle growth.",
     "source_url": "https://www.tiktok.com/@getupform/video/7714287556925345025"
   },
   {
     "topic": "focusing on squeezing the muscle vs focusing on just lifting the weight (biceps growth)",
-    "query": "A study compared focusing on squeezing the biceps with focusing on just lifting the weight during curls and measured biceps growth.",
     "source_url": "https://www.tiktok.com/@fueltolift_/video/7712185713055386894"
   },
   {
     "topic": "flared elbow pullovers vs tucked elbow pullovers (lats or chest)",
-    "query": "A study compared flared elbow pullovers with tucked elbow pullovers and measured lat activation and chest activation.",
     "source_url": "https://www.tiktok.com/@deltabolic/video/7723768648267042056"
   },
   {
     "topic": "stretching vs strength training (sports injury prevention)",
-    "query": "A study compared stretching with strength training for preventing sports injuries and measured how many injuries occurred in athletes.",
     "source_url": "https://www.tiktok.com/@thequietgains/video/7719958481238887713"
   },
   {
     "topic": "preacher curls vs Bayesian cable curls (biceps)",
-    "query": "A study compared preacher curls with Bayesian cable curls and measured biceps growth.",
     "source_url": "https://www.tiktok.com/@tekio_app/video/7716676999787334945"
   },
   {
     "topic": "seated leg curl vs lying leg curl (hamstrings)",
-    "query": "A study compared seated leg curls with lying leg curls and measured hamstring muscle growth.",
     "source_url": "https://www.tiktok.com/@getupform/video/7714647021138857237"
   },
   {
     "topic": "standing calf raises vs seated calf raises (calves)",
-    "query": "A study compared standing calf raises with seated calf raises and measured calf muscle growth in the gastrocnemius and soleus.",
     "source_url": "https://www.tiktok.com/@thequietgains/video/7711748012841782567"
   },
   {
     "topic": "three 20-second all-out sprints vs 45 minutes steady cycling (cardio fitness)",
-    "query": "A study compared three all-out 20-second sprints with steady moderate cycling and measured cardio fitness, or VO2max.",
     "source_url": "https://www.tiktok.com/@thequietgains/video/7720350466789461281"
   },
   {
     "topic": "training to failure vs stopping one rep short (chest, bench press)",
-    "query": "A study compared bench press sets taken to failure with sets stopped one rep short of failure and measured chest muscle growth.",
     "source_url": "https://www.tiktok.com/@tenziolabs/video/7715934700333731086"
   },
   {
     "topic": "sports supplements vs burger and fries for post-ride recovery (muscle glycogen, cycling)",
-    "query": "A study compared sports recovery supplements with a burger and fries after cycling and measured muscle glycogen replenishment.",
     "source_url": "https://www.tiktok.com/@trainiq.lab/video/7723834767384349970"
   },
   {
     "topic": "slow reps vs fast reps (biceps)",
-    "query": "A study compared slow controlled reps with fast explosive reps in biceps curls and measured biceps muscle growth.",
     "source_url": "https://www.tiktok.com/@visionownitknow/video/7723425311597006113"
   },
   {
     "topic": "2 second reps vs 4 second reps (muscle growth)",
-    "query": "A study compared two second reps with four second reps in lifting and measured muscle growth.",
     "source_url": "https://www.tiktok.com/@torq.method/video/7715643890534993172"
   },
   {
     "topic": "lifting while focusing on the weight vs focusing on the muscle contraction (mind-muscle connection, muscle growth)",
-    "query": "A study compared lifting while focusing on the weight with lifting while focusing on the muscle contraction and measured muscle growth.",
     "source_url": "https://www.tiktok.com/@torq.method/video/7717547438437043476"
   },
   {
     "topic": "full body every other day vs anterior/posterior vs upper/lower vs push pull legs (whole body muscle coverage)",
-    "query": "A study compared full body training every other day with upper lower, push pull legs, and anterior posterior splits and measured muscle growth across the whole body.",
     "source_url": "https://www.tiktok.com/@pennateapp/video/7722333475952495902"
   },
   {
     "topic": "barbell bench press vs cable crossover vs incline dumbbell fly vs push-up (chest muscle activation)",
-    "query": "A study compared barbell bench press, cable crossover, incline dumbbell fly and push-up and measured chest muscle activation with EMG.",
     "source_url": "https://www.tiktok.com/@trainerbuilt/video/7709398665927986463"
   },
   {
     "topic": "creatine vs no creatine (strength and muscle size)",
-    "query": "A study compared lifters taking creatine with lifters taking no creatine and measured strength and muscle size.",
     "source_url": "https://www.tiktok.com/@dr_sapien/video/7682125471806475552"
   },
   {
     "topic": "four exercise swaps: seated vs standing calf raises (calves), pushdowns vs overhead extensions (triceps), seated vs lying leg curls (hamstrings), upright vs leaned-back leg extensions (quads)",
-    "query": "A study compared seated leg curls with lying leg curls and measured hamstring muscle growth.",
     "source_url": "https://www.tiktok.com/@jeremyethier/video/7568236083851447568"
   },
   {
     "topic": "two exercises of four sets vs four exercises of two sets (muscle growth)",
-    "query": "A study compared two exercises of four sets with four exercises of two sets per muscle and measured muscle growth.",
     "source_url": "https://www.tiktok.com/@trstnn.lifts/video/7725207238389878029"
   },
   {
     "topic": "antagonist supersets vs straight sets with rest (muscle growth and strength)",
-    "query": "A study compared antagonist paired supersets with straight sets with rest between sets and measured muscle growth and strength.",
     "source_url": "https://www.tiktok.com/@torq.method/video/7713529517788138773"
   },
   {
     "topic": "morning training vs evening training (muscle growth)",
-    "query": "A study compared morning training with evening training and measured muscle growth in the same resistance exercises.",
     "source_url": "https://www.tiktok.com/@torq.method/video/7712829727463214356"
   },
   {
     "topic": "incline treadmill walking vs running (fat burning and calories)",
-    "query": "A study compared incline treadmill walking with running and measured calories burned and fat burning.",
     "source_url": "https://www.tiktok.com/@visionownitknow/video/7721973952473484566"
   },
   {
     "topic": "wide flared-elbow dumbbell rows vs tucked-elbow dumbbell rows vs straight-arm dumbbell rows (back)",
-    "query": "A study compared wide flared-elbow dumbbell rows with tucked-elbow dumbbell rows and straight-arm dumbbell rows and measured back muscle activation.",
     "source_url": "https://www.tiktok.com/@deltabolic/video/7712589760325225736"
   },
   {
     "topic": "standing calf raises vs seated calf raises (calves)",
-    "query": "A study compared standing calf raises with seated calf raises and measured calf muscle growth in the gastrocnemius and soleus.",
     "source_url": "https://www.tiktok.com/@getupform/video/7725461979808222465"
   },
   {
     "topic": "heavy weight for 10 reps vs light weight for 25 reps, both to failure (muscle growth)",
-    "query": "A study compared heavy weights for fewer reps with light weights for many reps, both to failure, and measured muscle growth.",
     "source_url": "https://www.tiktok.com/@tenziolabs/video/7710362627251162381"
   },
   {
     "topic": "recreational running vs not running vs high-mileage competitive running (knee and hip joint health)",
-    "query": "A study compared recreational runners, non-runners and high-mileage competitive runners and measured knee and hip osteoarthritis and joint health.",
     "source_url": "https://www.tiktok.com/@thequietgains/video/7712597083039042849"
   },
   {
     "topic": "incline dumbbell curls vs preacher curls (biceps near the elbow)",
-    "query": "A study compared incline dumbbell curls with preacher curls and measured biceps growth near the elbow.",
     "source_url": "https://www.tiktok.com/@tekio_app/video/7717760888425434407"
   },
   {
     "topic": "eating fast vs eating slowly (fat loss)",
-    "query": "A study compared eating a meal fast with eating the same meal slowly and measured fat loss and body weight.",
     "source_url": "https://www.tiktok.com/@thequietgains/video/7721089345750355233"
   },
   {
     "topic": "drop sets vs regular straight sets (leg muscle growth)",
-    "query": "A study compared drop sets with regular straight sets of leg exercises and measured quadriceps muscle growth.",
     "source_url": "https://www.tiktok.com/@tenziolabs/video/7712895733745093902"
   },
   {
     "topic": "sprinter training vs marathon runner training (overall athleticism)",
-    "query": "A study compared sprint training with marathon-style endurance training and measured overall athleticism, including muscle strength, power and endurance.",
     "source_url": "https://www.tiktok.com/@dr_sapien/video/7707391521934413088"
   },
   {
     "topic": "classic 6-day push pull legs vs optimized 6-day PPL with leg extensions, calves, and abs (full-body muscle coverage)",
-    "query": "A study compared a classic push pull legs split with a push pull legs split adding leg extensions, calves and abs, measuring muscle growth.",
     "source_url": "https://www.tiktok.com/@pennateapp/video/7724171050849668382"
   },
   {
     "topic": "leg extensions in the bottom half of the range vs the top half vs full range (quads)",
-    "query": "A study compared leg extensions in the lengthened bottom half of the range, the top half, and full range, and measured quadriceps growth.",
     "source_url": "https://www.tiktok.com/@tekio_app/video/7715137806837894433"
   },
   {
     "topic": "wide overhand pull-ups vs close underhand chin-ups (back and biceps)",
-    "query": "A study compared wide overhand grip pull-ups with close underhand grip chin-ups and measured muscle activation in the lats and biceps.",
     "source_url": "https://www.tiktok.com/@dr_sapien/video/7683241842187488545"
   },
   {
     "topic": "lunges vs incline leg press (quads)",
-    "query": "A study compared lunges with incline leg press and measured quadriceps growth and muscle activation.",
     "source_url": "https://www.tiktok.com/@tekio_app/video/7717376440978722081"
   },
   {
     "topic": "Half reps vs full reps (overall muscle growth and strength)",
-    "query": "A study compared full range of motion reps with partial range reps and measured muscle growth and strength gains.",
     "source_url": "https://www.tiktok.com/@dr_sapien/video/7693274014768287009"
   },
   {
     "topic": "1 minute vs 3 minutes rest between sets (muscle growth)",
-    "query": "A study compared short rest and long rest between sets of the same exercises and measured muscle growth.",
     "source_url": "https://www.tiktok.com/@fueltolift_/video/7714531133454552333"
   },
   {
     "topic": "Bulgarian split squat vs back squat (leg strength)",
-    "query": "A study compared Bulgarian split squats with back squats and measured leg strength and quadriceps size.",
     "source_url": "https://www.tiktok.com/@thequietgains/video/7712114052603874599"
   },
   {
     "topic": "one 10 g creatine dose vs two 5 g doses a day (stomach tolerance)",
-    "query": "A study compared taking creatine once as one big dose with taking it split into two smaller doses a day and measured stomach side effects.",
     "source_url": "https://www.tiktok.com/@throttr/video/7722426054970723585"
   },
   {
     "topic": "cable lateral raises vs dumbbell lateral raises (side delts)",
-    "query": "A study compared cable lateral raises with dumbbell lateral raises and measured side delt muscle growth.",
     "source_url": "https://www.tiktok.com/@dialedlift/video/7713666204623211783"
   },
   {
     "topic": "incline curls vs preacher curls (biceps)",
-    "query": "A study compared incline dumbbell curls with preacher curls and measured biceps growth.",
     "source_url": "https://www.tiktok.com/@dialedlift/video/7714813106748263688"
   },
   {
     "topic": "diamond push-ups vs rope pushdowns, overhead extensions, dips and kickbacks (triceps)",
-    "query": "A study compared diamond push-ups with triceps pushdowns, overhead extensions, dips and kickbacks and measured triceps muscle activation and growth.",
     "source_url": "https://www.tiktok.com/@trainerbuilt/video/7722748413191687455"
   },
   {
     "topic": "PPL vs bro split vs Arnold split vs upper/lower vs full body vs anterior/posterior (whole-body muscle growth)",
-    "query": "A study compared push pull legs with upper lower and full body training splits and measured muscle growth across the whole body.",
     "source_url": "https://www.tiktok.com/@pennateapp/video/7724768175375650078"
   },
   {
     "topic": "cutting 800 calories from carbs vs cutting 800 calories from fat (fat loss)",
-    "query": "A study compared a low-carb diet with a low-fat diet at equal calorie deficits and measured fat loss and muscle mass.",
     "source_url": "https://www.tiktok.com/@trainiq.lab/video/7720912415436705044"
   },
   {
     "topic": "100 push ups a day vs 100 pull ups a day (upper body strength)",
-    "query": "A study compared doing push ups every day with doing pull ups every day and measured upper body strength.",
     "source_url": "https://www.tiktok.com/@dr_sapien/video/7681383229210856736"
   },
   {
     "topic": "calf raises stopped at failure vs continued past failure with partial reps in the stretch (calves)",
-    "query": "A study compared calf raises stopped at failure with calf raises continued past failure using partial reps in the stretch, and measured calf growth.",
     "source_url": "https://www.tiktok.com/@dialedlift/video/7718565897316846869"
   },
   {
     "topic": "bottom half preacher curls vs top half preacher curls (biceps)",
-    "query": "A study compared preacher curls trained in the bottom half range versus the top half range and measured biceps growth.",
     "source_url": "https://www.tiktok.com/@dialedlift/video/7718565618219355393"
   },
   {
     "topic": "swimming vs bodybuilding weight training (overall health)",
-    "query": "A study compared swimming with bodybuilding weight training and measured overall health, including heart fitness, body fat, and muscle mass.",
     "source_url": "https://www.tiktok.com/@dr_sapien/video/7683610534658247968"
   },
   {
     "topic": "heavy weights for 8-12 reps vs light weights for 25-35 reps (biceps)",
-    "query": "A study compared heavy weights for 8-12 reps with light weights for 25-35 reps in biceps curls and measured biceps growth.",
     "source_url": "https://www.tiktok.com/@getupform/video/7721748118315846933"
   },
   {
     "topic": "three sets of 12 with rest vs one drop set with no rest (triceps growth)",
-    "query": "A study compared one drop set with no rest against three normal sets with rest and measured triceps growth.",
     "source_url": "https://www.tiktok.com/@torq.method/video/7711243937284885812"
   },
   {
     "topic": "hip thrust vs squat (inner thighs and glutes)",
-    "query": "A study compared hip thrusts with squats and measured glute and inner thigh muscle growth.",
     "source_url": "https://www.tiktok.com/@tekio_app/video/7720366341881908513"
   },
   {
     "topic": "drop set from heavy to light loads vs one light-load set to failure (quads)",
-    "query": "A study compared a drop set from heavy to light loads with one light-load set to failure and measured quadriceps growth.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/26270694"
   },
   {
     "topic": "6 x 10 minutes of daily static stretching vs no stretching (calves)",
-    "query": "A study compared daily static calf stretching with no stretching and measured calf muscle size, strength and ankle flexibility.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/37318350"
   },
   {
     "topic": "morning training vs afternoon training (muscle size and strength in quads)",
-    "query": "A study compared morning training with afternoon training and measured quadriceps muscle size and strength.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/29283292"
   },
   {
     "topic": "morning vs night training (muscle growth)",
-    "query": "A study compared morning training with evening training and measured muscle growth.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/32039828"
   },
   {
     "topic": "full squats vs half squats (body composition, thigh size and jump-speed in young tennis players)",
-    "query": "A study compared full squats with half squats and measured body composition, thigh size and jump speed in young tennis players.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/41283547"
   },
   {
     "topic": "high-load curls alone vs high-load curls plus 3 minutes of blood flow restriction afterward (biceps size)",
-    "query": "A study compared high-load biceps curls alone with high-load curls followed by blood flow restriction and measured biceps muscle growth.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/27480315"
   },
   {
     "topic": "training a muscle once per week vs two or three times per week (muscle growth)",
-    "query": "A study compared training each muscle once per week with training it two or three times per week and measured muscle growth.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/30236847"
   },
   {
     "topic": "overhead cable triceps extensions vs neutral arm position cable extensions (triceps size)",
-    "query": "A study compared overhead cable triceps extensions with neutral arm position cable extensions and measured triceps muscle growth.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/35819335"
   },
   {
     "topic": "lower vs higher weekly sets (muscle size)",
-    "query": "A study compared lower weekly sets with higher weekly sets of training and measured muscle growth.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/27433992"
   },
   {
     "topic": "acetaminophen vs ibuprofen vs placebo during resistance training (quad muscle size and strength in older adults)",
-    "query": "A study compared acetaminophen, ibuprofen and placebo during resistance training in older adults and measured quadriceps muscle size and strength.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/21160058"
   },
   {
     "topic": "rest-pause vs drop sets (muscle mass and bench press strength)",
-    "query": "A study compared rest-pause sets with drop sets and measured muscle growth and bench press strength.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/42340141"
   },
   {
     "topic": "lifting at 50% 1RM vs 75% 1RM (strength and muscle size in middle-aged women)",
-    "query": "A study compared lifting at light 50% of one-rep max with heavier 75% in middle-aged women and measured strength and muscle size.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/37803287"
   },
   {
     "topic": "slow low-weight reps with no rest vs normal-speed low-weight reps with rests (thigh muscle size and strength in older adults)",
-    "query": "A study compared slow low-weight leg extensions without rest against normal-speed low-weight leg extensions with rest and measured thigh muscle size and strength in older adults.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/22832536"
   },
   {
     "topic": "one set vs three sets vs five sets per exercise (muscle size and strength)",
-    "query": "A study compared one set with three sets and five sets per exercise and measured muscle size and strength gains.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/30153194"
   },
   {
     "topic": "static stretching vs resistance training (chest)",
-    "query": "A study compared static chest stretching with resistance training for the chest and measured muscle growth and strength.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/38240811"
   },
   {
     "topic": "Romanian deadlift vs Nordic hamstring exercise (hamstrings)",
-    "query": "A study compared Romanian deadlifts with Nordic hamstring exercises and measured hamstring muscle growth.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/40085810"
   },
   {
     "topic": "fixed 2 min rest vs self-chosen rest between sets (upper and lower body strength/hypertrophy)",
-    "query": "A study compared fixed two-minute rest with self-chosen rest between sets in upper and lower body exercises and measured strength and muscle growth.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/27050709"
   },
   {
     "topic": "whole-body training 5 days a week vs body-part split once a week (muscle size and strength)",
-    "query": "A study compared full-body training every day of the week with training each body part once a week and measured muscle size and strength.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/31260419"
   },
   {
     "topic": "rest intervals scaled to set duration vs fixed 2-minute rest (training volume for bench press and triceps)",
-    "query": "A study compared resting between sets according to how long each set lasted with a fixed two-minute rest, and measured bench press and triceps training volume.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/23715257"
   },
   {
     "topic": "stretching between sets vs resting between sets (muscle growth)",
-    "query": "A study compared stretching between sets with resting between sets in resistance training and measured muscle growth.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/36457663"
   },
   {
     "topic": "heavy weights vs light weights with blood flow restriction bands (muscle strength and size)",
-    "query": "A study compared heavy weight training with light weight training using blood flow restriction bands and measured muscle strength and muscle size.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/29043659"
   },
   {
     "topic": "training to failure vs stopping short of failure (muscle growth)",
-    "query": "A study compared training to failure with stopping short of failure on sets and measured muscle growth.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/36334240"
   },
   {
     "topic": "fast vs slow lowering tempo on leg extensions (quadriceps size and strength)",
-    "query": "A study compared fast lowering with slow lowering on leg extensions and measured quadriceps muscle size and strength.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/34351728"
   },
   {
     "topic": "slow 5-second-down squat reps vs normal 2-second tempo squats (hormones, lactate and muscle damage in squat)",
-    "query": "A study compared slow squats lowered for five seconds with normal two-second squats and measured hormones, lactate and muscle damage.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/33714242"
   },
   {
     "topic": "low weight high reps vs heavy weight low reps (muscle fiber growth)",
-    "query": "A study compared lifting light weights for many reps with heavy weights for few reps and measured muscle fiber growth.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/33312275"
   },
   {
     "topic": "split routine vs full-body routine (muscle strength and size)",
-    "query": "A study compared a split routine with a full-body routine and measured muscle strength and muscle size gains.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/34468591"
   },
   {
     "topic": "one hour daily static stretching vs standard hypertrophy training (calves: strength, size, flexibility)",
-    "query": "A study compared daily prolonged static calf stretching with standard hypertrophy resistance training and measured calf muscle strength, size, and ankle flexibility.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/37029826"
   },
   {
     "topic": "heavy low-rep sets vs light high-rep sets (strength, muscle growth, and muscular endurance)",
-    "query": "A study compared heavy low-rep sets with light high-rep sets and measured muscle growth, strength, and muscular endurance.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/33671664"
   },
   {
     "topic": "varied load, volume, and rest each session vs standard fixed training (quad muscle growth)",
-    "query": "A study compared training quads with varied load, volume, and rest each session against the same fixed routine every session and measured quadriceps muscle growth.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/34975527"
   },
   {
     "topic": "low-load vs moderate-load vs high-load sets to failure (muscle size and strength)",
-    "query": "A study compared low-load, moderate-load and high-load sets taken to failure and measured muscle size and strength.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/33433148"
   },
   {
     "topic": "toes pointed out vs toes pointed in vs toes pointed forward on calf raises (gastrocnemius)",
-    "query": "A study compared calf raises with toes pointed out, toes pointed in, and toes pointed forward, and measured gastrocnemius muscle activation.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/32735428"
   },
   {
     "topic": "one set vs three sets per exercise (strength, muscle size and muscle quality in older women)",
-    "query": "A study compared one set with three sets per exercise in older women and measured strength, muscle size and muscle quality.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/23603619"
   },
   {
     "topic": "lat pulldowns vs biceps curls (biceps size and strength)",
-    "query": "A study compared lat pulldowns with biceps curls and measured biceps muscle growth and strength gains.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/26446291"
   },
   {
     "topic": "sets to failure with 75% 1RM vs 50% 1RM (velocity loss for effort monitoring)",
-    "query": "A study compared sets to failure with heavy loads against sets to failure with light loads, using velocity loss to monitor effort, and measured muscle growth and strength.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/29562142"
   },
   {
     "topic": "lifting with creatine vs lifting without creatine (muscle gain and fat loss)",
-    "query": "A study compared lifting weights with creatine and lifting weights without creatine and measured muscle gain and fat loss.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/39074168"
   },
   {
     "topic": "low vs moderate vs high weekly sets (older adults' strength, muscle size and function)",
-    "query": "A study compared low, moderate and high weekly sets of resistance training in older adults and measured strength, muscle size and function.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/39405023"
   },
   {
     "topic": "1-minute vs 3-minute rest between sets (muscle size and strength)",
-    "query": "A study compared short one-minute rest with long three-minute rest between sets and measured muscle growth and strength gains.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/26605807"
   },
   {
     "topic": "9 vs 18 vs 27 weekly sets (biceps size and strength)",
-    "query": "A study compared higher and lower weekly sets of training volume and measured biceps size and strength in lifters.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/30160627"
   },
   {
     "topic": "training to failure vs stopping short of failure (strength and muscle size)",
-    "query": "A study compared training to failure with stopping short of failure on sets and measured muscle growth and strength.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/33497853"
   },
   {
     "topic": "blood flow restriction training vs heavy high-load training (leg muscle size and strength in older adults)",
-    "query": "A study compared blood flow restriction training with heavy high-load training and measured leg muscle size and strength in older adults.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/31249534"
   },
   {
     "topic": "squat jumps with whole-body electrostimulation vs squat jumps without it vs soccer training only (leg strength and muscle growth)",
-    "query": "A study compared squat jumps with whole-body electrostimulation against squat jumps without it in soccer players and measured leg strength and muscle growth.",
     "source_url": "https://pubmed.ncbi.nlm.nih.gov/31607944"
   }
 ]

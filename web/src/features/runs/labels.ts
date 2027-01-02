@@ -36,6 +36,7 @@ const STEP_LABELS: Record<string, string> = {
   pick_format: "포맷 정하기",
   draw_materials: "재료 꺼내기",
   propose_topics: "주제로 바꾸기",
+  find_studies: "연구 찾기",
   judge_topics: "주제 거르기",
   pick_topic: "주제 고르기",
   write_queries: "query 쓰기",
